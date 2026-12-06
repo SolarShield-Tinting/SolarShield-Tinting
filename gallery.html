@@ -67,7 +67,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-20">
         <a href="index.html" class="flex items-center gap-3 group">
-          <img src="images/solar_shield_logo.png" alt="SolarShield Mobile Tinting" class="h-14 sm:h-16 w-auto object-contain transition-transform group-hover:scale-105">
+          <img src="images/solar_shield_logo.png" alt="SolarShield Mobile Tinting" class="h-12 md:h-8 lg:h-9 xl:h-10 w-auto object-contain transition-transform group-hover:scale-105">
         </a>
         <nav class="hidden md:flex items-center gap-4 lg:gap-6 xl:gap-8 font-racing text-base lg:text-lg xl:text-xl tracking-wide xl:tracking-wider whitespace-nowrap">
           <a href="index.html" class="text-gray-300 hover:text-brand-yellow transition-colors pb-1 border-b-2 border-transparent hover:border-brand-yellow">HOME</a>
@@ -130,7 +130,73 @@
   <!-- ================= GALLERY GRID ================= -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 flex-1">
     <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      
+
+      <!-- New: Black Cadillac Escalade (front 3/4) -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_escalade_front34.jpg', 'Black Cadillac Escalade - Ceramic Window Tint')">
+        <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
+          <img src="images/job_escalade_front34_wide.jpg" alt="Black Cadillac Escalade Ceramic Window Tint" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">CADILLAC ESCALADE</div>
+          <div class="text-xs text-brand-yellow font-racing">Ceramic Window Tint</div>
+        </div>
+      </div>
+
+      <!-- New: BMW 5 Series before / after -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_bmw_before_after.jpg', 'BMW 5 Series - Before &amp; After')">
+        <div class="aspect-[4/3] overflow-hidden bg-black">
+          <img src="images/job_bmw_before_after.jpg" alt="BMW 5 Series window tint before and after" loading="lazy" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">BMW 5 SERIES</div>
+          <div class="text-xs text-brand-yellow font-racing">Before &amp; After</div>
+        </div>
+      </div>
+
+      <!-- New: Subaru WRX -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_subaru_wrx_side.jpg', 'Subaru WRX - Ceramic Window Tint')">
+        <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
+          <img src="images/job_subaru_wrx_side.jpg" alt="Blue Subaru WRX Ceramic Window Tint" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">SUBARU WRX</div>
+          <div class="text-xs text-brand-yellow font-racing">Ceramic Window Tint</div>
+        </div>
+      </div>
+
+      <!-- New: Tesla Model S -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_tesla_model_s.jpg', 'Tesla Model S - Ceramic Window Tint')">
+        <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
+          <img src="images/job_tesla_model_s_side.jpg" alt="White Tesla Model S Ceramic Window Tint" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">TESLA MODEL S</div>
+          <div class="text-xs text-brand-yellow font-racing">Ceramic Window Tint</div>
+        </div>
+      </div>
+
+      <!-- New: Black Cadillac Escalade (side) -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_escalade_side.jpg', 'Black Cadillac Escalade - Side Window Tint')">
+        <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
+          <img src="images/job_escalade_side.jpg" alt="Black Cadillac Escalade side window tint" loading="lazy" class="w-full h-full object-cover object-[50%_45%] group-hover:scale-110 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">CADILLAC ESCALADE</div>
+          <div class="text-xs text-brand-yellow font-racing">Side &amp; Rear Privacy Tint</div>
+        </div>
+      </div>
+
+      <!-- New: Black Cadillac Escalade (front / windshield) -->
+      <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="car" onclick="openLightbox('images/job_escalade_front.jpg', 'Black Cadillac Escalade - Front View')">
+        <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
+          <img src="images/job_escalade_front.jpg" alt="Black Cadillac Escalade front view with tinted glass" loading="lazy" class="w-full h-full object-cover object-[50%_45%] group-hover:scale-110 transition-transform duration-500">
+        </div>
+        <div class="p-3 bg-black/90">
+          <div class="font-racing font-bold text-base text-white">CADILLAC ESCALADE</div>
+          <div class="text-xs text-brand-yellow font-racing">Front View</div>
+        </div>
+      </div>
+
       <!-- 1. Cadillac Escalade Luxury SUV -->
       <div class="gallery-card group rounded-xl overflow-hidden shadow-xl border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black" data-category="truck" onclick="openLightbox('images/real_escalade_front.jpg', 'Cadillac Escalade Luxury - Ceramic Window Tint')">
         <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
