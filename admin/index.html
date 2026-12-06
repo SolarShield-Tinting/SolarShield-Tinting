@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SS Dispatch">
+  <title>Dispatch · SolarShield</title>
+  <link rel="manifest" href="/admin/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/images/header_logo.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <img class="brand" src="/images/solar_shield_logo.png" alt="SolarShield">
+      <div class="tag">DISPATCH</div>
+      <p class="pulse" id="pulse">Loading…</p>
+      <button class="btn-yellow" id="new-job-btn" type="button">+ JOB</button>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="incoming" class="on">INCOMING <b id="tab-count"></b></button>
+      <button type="button" data-tab="board">BOARD</button>
+    </nav>
+
+    <main class="split">
+      <!-- Incoming quote requests -->
+      <section class="pane incoming" id="pane-incoming">
+        <div class="pane-head">
+          <h2>INCOMING</h2>
+          <div class="seg" id="req-filter">
+            <button type="button" data-f="open" class="on">Open</button>
+            <button type="button" data-f="booked">Booked</button>
+            <button type="button" data-f="all">All</button>
+          </div>
+        </div>
+        <ol class="tickets" id="tickets"></ol>
+      </section>
+
+      <!-- Booking calendar -->
+      <section class="pane board" id="pane-board">
+        <div class="pane-head">
+          <div class="nav">
+            <button type="button" class="arrow" id="prev" aria-label="Previous">&#8249;</button>
+            <h2 id="range-label">THIS WEEK</h2>
+            <button type="button" class="arrow" id="next" aria-label="Next">&#8250;</button>
+          </div>
+          <div class="seg" id="view-toggle">
+            <button type="button" data-v="week" class="on">Week</button>
+            <button type="button" data-v="month">Month</button>
+            <button type="button" id="today-btn">Today</button>
+          </div>
+        </div>
+        <div class="week" id="week"></div>
+        <div class="month hidden" id="month"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Drawer (desktop) / bottom sheet (phone) -->
+  <div class="scrim hidden" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <button type="button" class="close" id="drawer-close" aria-label="Close">&times;</button>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

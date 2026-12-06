@@ -2,7 +2,15 @@
 .gitignore
 .assetsignore
 README.md
+ADMIN.md
 build_service_map.py
 wrangler.jsonc
 scripts
 .github
+src
+migrations
+.dev.vars
+.wrangler
+node_modules
+package.json
+package-lock.json

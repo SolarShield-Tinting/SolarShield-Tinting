@@ -172,6 +172,26 @@
             <input type="text" id="vehicle_details" name="vehicle_details" placeholder="e.g. 2024 Ford F-150, Dodge Charger, or 4 Patio Doors" class="w-full px-4 py-3 bg-zinc-50 border border-zinc-300 rounded-lg text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-blue">
           </div>
 
+          <!-- Preferred day: lands on the owner's Dispatch board as a request; he confirms the exact time -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="preferred_date" class="block text-xs uppercase font-racing tracking-wider text-zinc-600 mb-1">Preferred Day (Optional)</label>
+              <input type="date" id="preferred_date" name="preferred_date" class="w-full px-4 py-3 bg-zinc-50 border border-zinc-300 rounded-lg text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-blue">
+            </div>
+            <div>
+              <span class="block text-xs uppercase font-racing tracking-wider text-zinc-600 mb-1">Best Time</span>
+              <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Best time">
+                <label class="cursor-pointer"><input type="radio" name="preferred_time" value="morning" class="peer sr-only"><span class="block text-center py-3 rounded-lg border border-zinc-300 bg-zinc-50 font-racing font-bold text-lg text-zinc-600 peer-checked:bg-black peer-checked:text-brand-yellow peer-checked:border-black peer-focus-visible:ring-2 peer-focus-visible:ring-brand-blue">AM</span></label>
+                <label class="cursor-pointer"><input type="radio" name="preferred_time" value="afternoon" class="peer sr-only"><span class="block text-center py-3 rounded-lg border border-zinc-300 bg-zinc-50 font-racing font-bold text-lg text-zinc-600 peer-checked:bg-black peer-checked:text-brand-yellow peer-checked:border-black peer-focus-visible:ring-2 peer-focus-visible:ring-brand-blue">PM</span></label>
+                <label class="cursor-pointer"><input type="radio" name="preferred_time" value="flexible" checked class="peer sr-only"><span class="block text-center py-3 rounded-lg border border-zinc-300 bg-zinc-50 font-racing font-bold text-lg text-zinc-600 peer-checked:bg-black peer-checked:text-brand-yellow peer-checked:border-black peer-focus-visible:ring-2 peer-focus-visible:ring-brand-blue">ANY</span></label>
+              </div>
+            </div>
+            <p class="sm:col-span-2 text-xs text-zinc-500 -mt-1">We'll confirm your exact time by call or text.</p>
+          </div>
+
+          <!-- Spam trap: hidden from people, bots fill it in -->
+          <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
           <div>
             <label for="details" class="block text-xs uppercase font-racing tracking-wider text-zinc-600 mb-1">Additional Details / County Location</label>
             <textarea id="details" name="details" rows="3" placeholder="Tell us your county (Citrus, Hernando, or Pasco) or preferred tint shade %" class="w-full p-4 bg-zinc-50 border border-zinc-300 rounded-lg text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-blue"></textarea>
@@ -447,7 +467,8 @@
       successMsg.classList.add('hidden');
       errorMsg.classList.add('hidden');
 
-      fetch('https://api.web3forms.com/submit', {
+      const preferredDay = window.preferredDayText ? window.preferredDayText(form) : '';
+      const emailReq = fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -462,12 +483,19 @@
           service: formData.get('service'),
           number_of_vehicles: fleetCount || undefined,
           vehicle_or_property: formData.get('vehicle_details'),
+          preferred_day: preferredDay || undefined,
           details: formData.get('details')
         })
       })
       .then(res => res.json())
-      .then(data => {
-        if (!data.success) throw new Error(data.message);
+      .then(data => { if (!data.success) throw new Error(data.message); });
+
+      // Email + owner's Dispatch board; the customer is fine if either one got it.
+      const dispatchReq = window.sendToDispatch ? window.sendToDispatch(form, fleetCount) : Promise.reject(new Error('no dispatch'));
+      Promise.allSettled([emailReq, dispatchReq])
+      .then(results => {
+        results.forEach(r => { if (r.status === 'rejected') console.warn('Quote channel failed:', r.reason); });
+        if (!results.some(r => r.status === 'fulfilled')) throw new Error('Quote not delivered');
         successMsg.classList.remove('hidden');
         form.reset();
         updateFleetHints();
@@ -483,5 +511,6 @@
       });
     }
   </script>
+  <script src="js/quote-dispatch.js"></script>
 </body>
 </html>
