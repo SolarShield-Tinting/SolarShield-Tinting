@@ -4,8 +4,8 @@
   // Worker = quote saving + owner admin. Static pages still come straight from assets.
   "main": "src/worker.js",
   "d1_databases": [
-    // database_id is filled in when the real database is created (wrangler d1 create solarshield-admin)
-    { "binding": "DB", "database_name": "solarshield-admin", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    // solarshield-admin, in the owner's Cloudflare account
+    { "binding": "DB", "database_name": "solarshield-admin", "database_id": "63df2239-ed89-4e99-b3dc-b7ebef4952fb", "migrations_dir": "migrations" }
   ],
   "vars": {
     // Cloudflare Access (Zero Trust) app protecting /admin. Empty = admin stays closed.
