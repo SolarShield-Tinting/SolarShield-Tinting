@@ -23,6 +23,7 @@
       <img class="brand" src="/images/solar_shield_logo.png" alt="SolarShield">
       <div class="tag">DISPATCH</div>
       <p class="pulse" id="pulse">Loading…</p>
+      <button class="btn-line setup-btn" id="photos-btn" type="button">PHOTOS</button>
       <button class="btn-line setup-btn" id="setup-btn" type="button" aria-label="Setup">SETUP</button>
       <button class="btn-yellow" id="new-job-btn" type="button">+ JOB</button>
     </header>
@@ -30,6 +31,7 @@
     <nav class="tabs" id="tabs">
       <button type="button" data-tab="incoming" class="on">INCOMING <b id="tab-count"></b></button>
       <button type="button" data-tab="board">BOARD</button>
+      <button type="button" data-tab="photos">PHOTOS</button>
       <button type="button" data-tab="setup">SETUP</button>
     </nav>
 
@@ -77,9 +79,11 @@
   <div class="toast hidden" id="toast"></div>
   <!-- Setup (prices, hours, online booking, notifications): full-screen sheet -->
   <section class="setup hidden" id="setup" aria-label="Setup"></section>
+  <section class="setup hidden" id="photos" aria-label="Photos"></section>
 
   <script src="/admin/admin.js"></script>
   <script src="/admin/setup.js"></script>
   <script src="/admin/route.js"></script>
+  <script src="/admin/photos.js"></script>
 </body>
 </html>

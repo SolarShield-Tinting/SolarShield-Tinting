@@ -16,6 +16,7 @@ import { loadConfig, loadHome, sanitize, saveSetting } from './settings.js';
 import { notifyOwner, pushReady, vapidPublicKey, validSubscription } from './push.js';
 import { geocode } from './geo.js';
 import { forecast } from './weather.js';
+import { publicPhotos, photoFile, adminPhotos } from './photos.js';
 
 const ADMIN_PATHS = /^\/(admin(\/|$)|api\/admin\/)/;
 const STATUSES = ['new', 'contacted', 'booked', 'lost', 'archived'];
@@ -32,6 +33,10 @@ export default {
       if (url.pathname.startsWith('/api/book') || url.pathname === '/api/weather') {
         return await handleBook(request, env, url, ctx, { json, clean, sha256 });
       }
+
+      if (url.pathname === '/api/photos' && request.method === 'GET') return await publicPhotos(env, json);
+      const pic = url.pathname.match(/^\/photos\/(\d{1,9})(-t)?\.jpg$/);
+      if (pic && request.method === 'GET') return await photoFile(env, Number(pic[1]), !!pic[2]);
 
       const rcpt = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{20,40})\/?$/);
       if (rcpt) return await receiptPage(env, rcpt[1]);
@@ -264,6 +269,8 @@ async function handleAdminApi(request, env, url, who, ctx) {
       return row ? json({ receipt: receiptOut(row) }) : json({ error: 'Not found' }, 404);
     }
   }
+
+  if (res === 'photos') return await adminPhotos(request, env, id, json, clean);
 
   // ---- SETUP: prices, hours, online booking, home base
   if (res === 'settings') {

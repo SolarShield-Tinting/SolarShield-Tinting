@@ -155,10 +155,44 @@
     return `<div class="chip ${svcClass(b.service)} ${b.status === 'done' ? 'done' : ''} ${b.status === 'pending' ? 'pending' : ''} ${b.slot === 'allday' ? 'allday' : ''}" data-booking="${b.id}">
       <b>${esc(b.name)}</b><span>${esc(when + (shortSvc(b.service) || ''))}${b.vehicle ? ' · ' + esc(b.vehicle) : ''}</span></div>`;
   }
+  const phone = matchMedia('(max-width: 899px)');
+  // Phone week view: a plain day-by-day list with full names (the 7-lane grid is too small to read).
+  function agendaHtml(from, live, today) {
+    const order = { morning: 0, allday: 0, afternoon: 1, evening: 2 };
+    const whenOf = (b) => b.start_time ? fmtTime(b.start_time) : (SLOT_LABEL[b.slot] || '');
+    let html = '';
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(from, i);
+      const jobs = live.filter((b) => b.date === day)
+        .sort((a, b) => (order[a.slot] ?? 3) - (order[b.slot] ?? 3) || (a.start_time || '').localeCompare(b.start_time || ''));
+      const wx = state.wx[day];
+      const temp = wx ? (wx.hi ?? wx.lo) : null;
+      html += `<section class="ag-day ${day === today ? 'today' : ''} ${day < today ? 'past' : ''}">
+        <button type="button" class="ag-head" data-route="${day}">
+          <span class="ag-date">${fmtDay(day, { weekday: 'short' }).toUpperCase()} ${Number(day.slice(8))}</span>
+          ${temp != null ? `<span class="ag-wx ${wx.rain >= 50 ? 'wet' : ''}">${esc(temp)}°${wx.rain >= 20 ? ' · ' + esc(wx.rain) + '% rain' : ''}</span>` : '<span></span>'}
+          ${jobs.length > 1 ? '<span class="ag-route">ROUTE ›</span>' : ''}
+        </button>
+        ${jobs.map((b) => `<button type="button" class="ag-job ${svcClass(b.service)} ${b.status}" data-booking="${b.id}">
+            <span class="ag-when">${esc(whenOf(b))}</span>
+            <span class="ag-main"><b>${esc(b.name)}</b><span>${esc([shortSvc(b.service), b.vehicle].filter(Boolean).join(' · '))}</span></span>
+            ${b.status === 'pending' ? '<span class="ag-tag">NEEDS OK</span>' : b.status === 'done' ? '<span class="ag-tag done">DONE</span>' : ''}
+          </button>`).join('')}
+        ${jobs.length ? '' : `<button type="button" class="ag-add" data-add="${day}">Open day · + add job</button>`}
+      </section>`;
+    }
+    return html;
+  }
   function renderBoard() {
     const today = todayStr();
     const live = state.bookings.filter((b) => b.status !== 'cancelled');
-    if (state.view === 'week') {
+    $('week').classList.toggle('agenda', state.view === 'week' && phone.matches);
+    if (state.view === 'week' && phone.matches) {
+      const [from, to] = visibleRange();
+      $('range-label').textContent = from === today ? 'NEXT 7 DAYS' :
+        (fmtDay(from, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(to, { month: 'short', day: 'numeric' })).toUpperCase();
+      $('week').innerHTML = agendaHtml(from, live, today);
+    } else if (state.view === 'week') {
       const [from, to] = visibleRange();
       $('range-label').textContent = from === today ? 'NEXT 7 DAYS' :
         (fmtDay(from, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(to, { month: 'short', day: 'numeric' })).toUpperCase();
@@ -530,8 +564,10 @@
   $('week').addEventListener('click', (e) => {
     const head = e.target.closest('[data-route]');
     if (head) return window.SSD.openRoute && window.SSD.openRoute(head.dataset.route);
-    const chip = e.target.closest('.chip');
+    const chip = e.target.closest('[data-booking]');
     if (chip) return openBooking(Number(chip.dataset.booking));
+    const add = e.target.closest('[data-add]');
+    if (add) return openBookingForm({ date: add.dataset.add, slot: 'morning' });
     const lane = e.target.closest('.lane');
     if (lane) openBookingForm({ date: lane.dataset.date, slot: lane.dataset.slot });
   });
@@ -569,12 +605,15 @@
   // phone tabs
   function showTab(name) {
     if (name === 'setup') { if (window.SSD.openSetup) window.SSD.openSetup(); return; }
+    if (name === 'photos') { if (window.SSD.openPhotos) window.SSD.openPhotos(); return; }
     $('tabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
     $('pane-incoming').classList.toggle('show', name === 'incoming');
     $('pane-board').classList.toggle('show', name === 'board');
   }
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
   $('setup-btn').addEventListener('click', () => showTab('setup'));
+  $('photos-btn').addEventListener('click', () => showTab('photos'));
+  phone.addEventListener('change', () => renderBoard());
   showTab('incoming');
 
   // shared with setup.js / route.js

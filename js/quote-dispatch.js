@@ -44,9 +44,12 @@
   // instant-price page instead of the contact form. Off = nothing changes.
   document.addEventListener('DOMContentLoaded', function () {
     const links = document.querySelectorAll('a[data-instant]');
-    if (!links.length) return;
+    const banners = document.querySelectorAll('[data-instant-banner]');
+    if (!links.length && !banners.length) return;
     fetch('/api/book/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
-      if (cfg && cfg.online && cfg.online.enabled) links.forEach(function (a) { a.href = '/quote'; });
+      if (!cfg || !cfg.online || !cfg.online.enabled) return;
+      links.forEach(function (a) { a.href = '/quote'; });
+      banners.forEach(function (b) { b.style.display = 'flex'; });
     }).catch(function () {});
   });
 

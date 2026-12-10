@@ -390,3 +390,86 @@ button.day-head { background: transparent; border: 0; border-bottom: 2px solid v
   .wx-mini { font-size: 10px; }
   .route-go { display: none; }
 }
+
+/* ---------- photos */
+.p-list { gap: 12px; }
+.p-add { display: block; text-align: center; padding: 16px; font-size: 24px; cursor: pointer; }
+.p-draft { background: #101216; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.p-shot { position: relative; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--mute); }
+.p-shot img { width: 100%; height: 100%; object-fit: cover; }
+.p-shot.big { aspect-ratio: auto; max-height: 46vh; }
+.p-shot.big img { object-fit: contain; max-height: 46vh; }
+.p-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: 26px; line-height: 1; }
+.p-label { font-size: 13px; color: var(--mute); letter-spacing: .05em; text-transform: uppercase; margin: 14px 0 6px; }
+.p-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-chip { border: 1.5px solid var(--line); background: #000; color: var(--text); border-radius: 999px; padding: 10px 14px; font-size: 15px; font-weight: 600; min-height: 44px; }
+.p-chip.on { border-color: var(--yellow); color: var(--yellow); background: #1a170a; }
+.p-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; margin-top: 14px; }
+.p-field input { font: inherit; font-size: 17px; color: var(--text); background: #000; border: 1.5px solid var(--line); border-radius: 8px; padding: 12px; text-transform: none; letter-spacing: 0; }
+.p-field input:focus { outline: 2px solid var(--yellow); outline-offset: -1px; }
+.p-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; font-size: 16px; font-weight: 600; }
+.p-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.p-thumb { position: relative; padding: 0; border: 0; border-radius: 8px; overflow: hidden; aspect-ratio: 1; background: #000; }
+.p-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p-thumb.off img { opacity: .35; }
+.p-star, .p-hid { position: absolute; left: 6px; bottom: 6px; font-style: normal; font-family: var(--display); font-weight: 800; font-size: 12px; padding: 1px 6px; border-radius: 4px; }
+.p-star { background: var(--yellow); color: #000; }
+.p-hid { background: #000; color: var(--mute); }
+
+/* ---------- phone agenda (week view) */
+.week.agenda { display: block; overflow-y: auto; padding: 4px 12px 24px; }
+.ag-day { margin-bottom: 14px; }
+.ag-day.past { opacity: .5; }
+.ag-head { width: 100%; display: flex; align-items: baseline; gap: 10px; background: transparent; border: 0; border-bottom: 2px solid var(--line); padding: 6px 2px 6px; text-align: left; }
+.ag-day.today .ag-head { border-color: var(--yellow); }
+.ag-date { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 24px; }
+.ag-day.today .ag-date { color: var(--yellow); }
+.ag-wx { font-size: 14px; color: var(--mute); font-weight: 600; }
+.ag-wx.wet { color: #7cc4ff; }
+.ag-route { margin-left: auto; font-family: var(--display); font-weight: 800; font-size: 16px; color: var(--yellow); }
+.ag-job { width: 100%; display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+  background: #0c0d10; border: 1px solid var(--line); border-left: 5px solid var(--svc, var(--yellow)); border-radius: 10px; padding: 12px; margin-top: 8px; min-height: 64px; }
+.ag-job.pending { border-left-style: dashed; }
+.ag-job.done { opacity: .55; }
+.ag-when { font-family: var(--display); font-weight: 800; font-size: 17px; color: var(--mute); }
+.ag-main { min-width: 0; }
+.ag-main b { display: block; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 21px; text-transform: uppercase; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-main span { display: block; color: #b6bccb; font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-tag { font-family: var(--display); font-weight: 800; font-size: 13px; color: var(--yellow); border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 5px; }
+.ag-tag.done { color: var(--green); }
+.ag-add { width: 100%; margin-top: 8px; background: transparent; border: 1px dashed #2f3440; border-radius: 10px; padding: 12px; color: var(--mute); font-size: 15px; text-align: left; }
+
+/* ---------- phone: bigger, easier-to-read type everywhere */
+@media (max-width: 899px) {
+  .tabs { grid-template-columns: repeat(4, 1fr); }
+  .tabs button { font-size: 17px; padding: 12px 0 10px; }
+  .pulse { font-size: 13px; }
+  .pane-head h2 { font-size: 24px; }
+  .seg button { font-size: 15px; padding: 7px 10px; }
+  .t-name { font-size: 26px; }
+  .t-what { font-size: 15px; }
+  .t-when, .wish { font-size: 13px; }
+  .d-kicker { font-size: 15px; }
+  .d-title { font-size: 34px; }
+  .facts { font-size: 16px; gap: 9px 12px; grid-template-columns: 96px 1fr; }
+  .facts dt { font-size: 13px; }
+  .btn-yellow, .btn-dark, .btn-line { font-size: 19px; padding: 11px 16px; min-height: 46px; }
+  .top .btn-yellow { font-size: 17px; padding: 8px 12px; min-height: 0; }
+  .form label { font-size: 13px; }
+  .form input, .form select, .form textarea, .notes { font-size: 16px; padding: 11px 10px; }
+  .slots button { font-size: 14px; padding: 11px 4px; }
+  .s-sec summary b { font-size: 21px; }
+  .s-sec summary span { font-size: 14px; }
+  .s-hint { font-size: 14px; }
+  .s-label { font-size: 13px; }
+  .rt-main b { font-size: 19px; }
+  .rt-main span, .rt-leg { font-size: 13.5px; }
+  .r-quick button { font-size: 14px; }
+  .r-paid button { font-size: 14px; }
+}
+@media (max-width: 899px) {
+  .app, .split, .pane { max-width: 100vw; min-width: 0; }
+  .pane-head { flex-wrap: wrap; row-gap: 8px; }
+  .pane-head h2 { font-size: 21px; }
+  .board .seg button { font-size: 14px; padding: 7px 9px; }
+}
