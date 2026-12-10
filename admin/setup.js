@@ -1,0 +1,218 @@
+// SolarShield Dispatch: SETUP sheet. Prices, weekly hours, days off, online booking switches,
+// route start, and push notifications. One SAVE for everything; sections fold so each fits a phone.
+(() => {
+  'use strict';
+  const { api, toast, esc } = window.SSD;
+  const $ = (id) => document.getElementById(id);
+  const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+  let cfg = null, home = null, push = null, dirty = false, open = 'online', homeDraft = null;
+
+  const hrs = (m) => String(Math.round(m / 60 * 100) / 100);
+  // Half-hour steps from 6am to 11:30pm, shown as "5:30 pm" (no AM/PM mixups on small screens).
+  const TIMES = [];
+  for (let m = 6 * 60; m < 24 * 60; m += 30) {
+    const h = Math.floor(m / 60), mm = m % 60;
+    TIMES.push([String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'), ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' am' : ' pm')]);
+  }
+  const timeSel = (path, v, disabled) => {
+    const opts = TIMES.some(([k]) => k === v) ? TIMES : [[v, v], ...TIMES];
+    return `<select data-path="${path}" data-kind="time" ${disabled ? 'disabled' : ''}>${opts.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  };
+  const num = (v) => Number(String(v).replace(/[$,%\s]/g, ''));
+
+  async function openSetup() {
+    const el = $('setup');
+    el.classList.remove('hidden');
+    el.innerHTML = '<div class="s-wrap"><p class="empty">Loading…</p></div>';
+    try {
+      const [s, p] = await Promise.all([api('settings'), api('push').catch(() => ({ ready: false, devices: 0 }))]);
+      cfg = s.config; home = s.home; push = p; dirty = false; homeDraft = null;
+      render();
+    } catch { closeSetup(); }
+  }
+  function closeSetup() {
+    if (dirty && !confirm('Leave without saving your changes?')) return;
+    $('setup').classList.add('hidden');
+    dirty = false;
+  }
+
+  function section(id, title, sub, body) {
+    return `<details class="s-sec" data-sec="${id}" ${open === id ? 'open' : ''}>
+      <summary><b>${title}</b><span>${sub}</span></summary><div class="s-body">${body}</div></details>`;
+  }
+  const money = (path, v) => `<input class="s-num" inputmode="decimal" data-path="${path}" data-kind="money" value="${esc(v)}">`;
+  const pct = (path, v) => `<input class="s-num" inputmode="numeric" data-path="${path}" data-kind="int" value="${esc(v)}">`;
+  const hours = (path, v) => `<input class="s-num" inputmode="decimal" data-path="${path}" data-kind="hours" value="${esc(hrs(v))}">`;
+  const name = (path, v) => `<input class="s-name" data-path="${path}" data-kind="text" maxlength="40" value="${esc(v)}">`;
+
+  function render() {
+    const c = cfg;
+    const on = c.online;
+    const openDays = DAYS.filter(([d]) => c.hours[d].open).map(([, t]) => t).join(', ') || 'closed';
+
+    const onlineBody = `
+      <div class="s-toggle"><span>Customers can price + book online</span>
+        <button type="button" class="sw ${on.enabled ? 'on' : ''}" data-flip="online.enabled" aria-pressed="${on.enabled}"><i></i></button></div>
+      <div class="s-label">New online bookings</div>
+      <div class="seg s-seg"><button type="button" data-set="online.auto_confirm" data-v="false" class="${!on.auto_confirm ? 'on' : ''}">I OK each one</button>
+        <button type="button" data-set="online.auto_confirm" data-v="true" class="${on.auto_confirm ? 'on' : ''}">Book instantly</button></div>
+      <div class="s-grid2">
+        <label>Book up to (days ahead)${pct('online.days_ahead', on.days_ahead)}</label>
+        <label>Notice needed (hours)${pct('online.lead_hours', on.lead_hours)}</label>
+      </div>
+      <a class="btn-line s-preview" href="/quote?preview" target="_blank" rel="noopener">See the customer page</a>`;
+
+    const hoursBody = `
+      <div class="s-hours">${DAYS.map(([d, t]) => {
+        const h = c.hours[d];
+        return `<div class="s-day ${h.open ? '' : 'off'}">
+          <button type="button" class="sw small ${h.open ? 'on' : ''}" data-flip="hours.${d}.open" aria-label="${t} open"><i></i></button>
+          <b>${t}</b>
+          ${timeSel(`hours.${d}.start`, h.start, !h.open)}
+          <span>to</span>
+          ${timeSel(`hours.${d}.end`, h.end, !h.open)}
+        </div>`;
+      }).join('')}</div>
+      <p class="s-hint">Customers pick an arrival window inside these hours: morning (before 12), afternoon (12 to 5), evening (after 5).</p>
+      <div class="s-label">Days off</div>
+      <div class="s-off"><input type="date" id="off-date"><button type="button" class="btn-line" id="off-add">Add</button></div>
+      <div class="s-chips">${c.days_off.length ? c.days_off.map((d) => `<button type="button" class="s-chip" data-off="${d}">${esc(window.SSD.fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }))} ✕</button>`).join('') : '<span class="s-hint">None</span>'}</div>`;
+
+    const a = c.auto;
+    const autoBody = `
+      <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
+        ${a.vehicles.map((v, i) => `<div class="s-tr">${name(`auto.vehicles.${i}.name`, v.name)}${money(`auto.vehicles.${i}.carbon`, v.carbon)}${money(`auto.vehicles.${i}.ceramic`, v.ceramic)}${hours(`auto.vehicles.${i}.minutes`, v.minutes)}</div>`).join('')}
+        <div class="s-tr"><span class="s-fixed">Front 2 windows only</span>${money('auto.fronts_only.carbon', a.fronts_only.carbon)}${money('auto.fronts_only.ceramic', a.fronts_only.ceramic)}${hours('auto.fronts_only.minutes', a.fronts_only.minutes)}</div>
+      </div>
+      <div class="s-label">Add-ons (same price either film)</div>
+      <div class="s-table addons"><div class="s-th"><span></span><span>Price</span><span>Hours</span></div>
+        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${money(`auto.addons.${i}.price`, x.price)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
+      </div>
+      <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
+      <p class="s-hint">The page only shows Florida-legal shades for each vehicle (fronts lighter than 28%).</p>`;
+
+    const glass = (k) => {
+      const g = c[k];
+      return `<div class="s-table"><div class="s-th"><span>Per window</span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
+        ${g.sizes.map((s, i) => `<div class="s-tr">${name(`${k}.sizes.${i}.name`, s.name)}${money(`${k}.sizes.${i}.carbon`, s.carbon)}${money(`${k}.sizes.${i}.ceramic`, s.ceramic)}${hours(`${k}.sizes.${i}.minutes`, s.minutes)}</div>`).join('')}
+      </div>
+      <div class="s-grid2">
+        <label>2 stories (+%)${pct(`${k}.story2_pct`, g.story2_pct)}</label>
+        <label>3+ stories (+%)${pct(`${k}.story3_pct`, g.story3_pct)}</label>
+        <label>Old film removal ($ / window)${money(`${k}.removal`, g.removal)}</label>
+        <label>Job minimum ($)${money(`${k}.minimum`, g.minimum)}</label>
+        ${k === 'biz' ? `<label>After hours (+%)${pct('biz.after_hours_pct', g.after_hours_pct)}</label>` : ''}
+      </div>
+      <p class="s-hint">Customers see these as an estimate; you confirm the final price on site.</p>`;
+    };
+
+    const pushBody = !push.ready
+      ? '<p class="s-hint">Notifications switch on when the site update goes live.</p>'
+      : `<p class="s-hint">${push.devices ? `On for ${push.devices} device${push.devices === 1 ? '' : 's'}.` : 'Not on yet.'} You'll get: new online bookings, new quote requests, and a 7am "today's jobs" heads-up.</p>
+        <div class="d-actions"><button type="button" class="btn-yellow" id="push-on">TURN ON FOR THIS PHONE</button>
+        ${push.devices ? '<button type="button" class="btn-line" id="push-test">Send a test</button>' : ''}</div>
+        <p class="s-hint" id="push-help">${iosNotInstalled() ? 'iPhone: tap Share, then <b>Add to Home Screen</b>. Open SS Dispatch from your home screen and turn this on there.' : ''}</p>`;
+
+    $('setup').innerHTML = `<div class="s-wrap">
+      <div class="s-head"><h2>SETUP</h2><button type="button" class="close s-close" id="s-close" aria-label="Close">&times;</button></div>
+      <div class="s-list">
+        ${section('online', 'ONLINE BOOKING', on.enabled ? (on.auto_confirm ? 'On · books instantly' : 'On · you OK each one') : 'Off', onlineBody)}
+        ${section('hours', 'HOURS + DAYS OFF', esc(openDays), hoursBody)}
+        ${section('auto', 'VEHICLE PRICES', 'Carbon / Ceramic by vehicle', autoBody)}
+        ${section('home', 'HOME PRICES', 'Per window + stories', glass('home'))}
+        ${section('biz', 'BUSINESS PRICES', 'Per window + stories', glass('biz'))}
+        ${section('route', 'ROUTE START', home.address ? (home.lat != null ? 'Set' : 'Address not found on map') : 'Not set',
+          `<label class="s-wide">Where your day starts (home or shop). Never shown to customers.<input id="home-addr" value="${esc(homeDraft ?? home.address ?? '')}" placeholder="Street, city"></label>
+           ${home.address && home.lat == null ? '<p class="s-hint warn">Couldn\'t find that on the map. Try adding the city and ZIP.</p>' : ''}`)}
+        ${section('push', 'NOTIFICATIONS', push.devices ? 'On' : 'Off', pushBody)}
+      </div>
+      <div class="s-save"><button type="button" class="btn-yellow" id="s-save" ${dirty ? '' : 'disabled'}>SAVE</button></div>
+    </div>`;
+    wire();
+  }
+
+  function setPath(path, value) {
+    const keys = path.split('.');
+    let o = cfg;
+    for (let i = 0; i < keys.length - 1; i++) o = o[keys[i]];
+    o[keys[keys.length - 1]] = value;
+  }
+  function getPath(path) { return path.split('.').reduce((o, k) => o[k], cfg); }
+  function markDirty() { dirty = true; const b = $('s-save'); if (b) b.disabled = false; }
+
+  function wire() {
+    const root = $('setup');
+    $('s-close').onclick = closeSetup;
+    root.querySelectorAll('.s-sec').forEach((d) => d.addEventListener('toggle', () => {
+      if (d.open) { open = d.dataset.sec; root.querySelectorAll('.s-sec').forEach((o) => { if (o !== d) o.open = false; }); }
+    }));
+    root.querySelectorAll('[data-flip]').forEach((b) => b.onclick = () => { setPath(b.dataset.flip, !getPath(b.dataset.flip)); markDirty(); render(); });
+    root.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => { setPath(b.dataset.set, b.dataset.v === 'true'); markDirty(); render(); });
+    root.querySelectorAll('[data-path]').forEach((inp) => inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+      const k = inp.dataset.kind; let v = inp.value;
+      if (k === 'money' || k === 'int') v = num(v);
+      else if (k === 'hours') v = Math.round(num(v) * 60);
+      else if (k === 'list') v = v.split(/[,\s]+/).map(Number).filter((n) => n > 0);
+      if ((k === 'money' || k === 'int' || k === 'hours') && !Number.isFinite(v)) return;
+      setPath(inp.dataset.path, v); markDirty();
+    }));
+    $('home-addr')?.addEventListener('input', (e) => { homeDraft = e.target.value; markDirty(); });
+    $('off-add')?.addEventListener('click', () => {
+      const d = $('off-date').value;
+      if (!d) return;
+      if (!cfg.days_off.includes(d)) cfg.days_off = [...cfg.days_off, d].sort();
+      markDirty(); render();
+    });
+    root.querySelectorAll('[data-off]').forEach((b) => b.onclick = () => { cfg.days_off = cfg.days_off.filter((d) => d !== b.dataset.off); markDirty(); render(); });
+    $('s-save').onclick = save;
+    $('push-on')?.addEventListener('click', enablePush);
+    $('push-test')?.addEventListener('click', async () => {
+      const r = await api('push/test', { method: 'POST' });
+      toast(r.sent ? 'Test sent' : 'Nothing sent. Turn it on for this phone again.', !r.sent);
+    });
+  }
+
+  async function save() {
+    $('s-save').disabled = true;
+    try {
+      const body = { config: cfg, home_address: homeDraft ?? home.address ?? '' };
+      const s = await api('settings', { method: 'PUT', body });
+      cfg = s.config; home = s.home; dirty = false; homeDraft = null;
+      toast(home.address && home.lat == null ? 'Saved, but the route start wasn\'t found on the map' : 'Saved', home.address && home.lat == null);
+      render();
+    } catch { $('s-save').disabled = false; }
+  }
+
+  function iosNotInstalled() {
+    return /iPhone|iPad/.test(navigator.userAgent) && !window.navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  }
+  function keyBytes(b64) {
+    const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4));
+    return Uint8Array.from(s, (ch) => ch.charCodeAt(0));
+  }
+  async function enablePush() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      $('push-help').innerHTML = iosNotInstalled()
+        ? 'iPhone: tap Share, then <b>Add to Home Screen</b>. Open SS Dispatch from your home screen and turn this on there.'
+        : 'This browser can\'t do notifications. Try Chrome or Safari on your phone.';
+      return;
+    }
+    // Ask first, straight from the tap (iPhone requires that).
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Notifications are blocked for this app in your phone settings', true); return; }
+    try {
+      const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(push.key) });
+      await api('push/subscribe', { method: 'POST', body: sub.toJSON() });
+      push = await api('push');
+      toast('Notifications on');
+      render();
+    } catch (err) {
+      toast('Couldn\'t turn on notifications', true);
+    }
+  }
+
+  window.SSD.openSetup = openSetup;
+})();

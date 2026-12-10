@@ -1,0 +1,377 @@
+// SolarShield instant price + booking. One question per screen, phone first.
+// Prices come from the owner's SETUP; the server re-prices the booking on its own.
+import { quote, legalShades, dollars } from './pricing.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const preview = new URLSearchParams(location.search).has('preview');
+
+const S = {
+  cfg: null, step: 'kind',
+  kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null,
+  counts: {}, stories: 1, removal: false, after_hours: false,
+  film: 'ceramic', days: null, daysFor: 0, date: null, slot: null,
+  contact: { name: '', phone: '', address: '', email: '', notes: '' },
+  sending: false, result: null, error: '',
+};
+
+const FLOWS = {
+  auto: ['kind', 'vehicle', 'windows', 'shade', 'price', 'day', 'contact', 'done'],
+  home: ['kind', 'glass', 'details', 'price', 'day', 'contact', 'done'],
+  biz: ['kind', 'glass', 'details', 'price', 'day', 'contact', 'done'],
+};
+const flow = () => FLOWS[S.kind] || FLOWS.auto;
+
+const ICON = {
+  car: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 40v-8l6-2 8-10h22l10 10 6 2v8z"/><circle cx="18" cy="42" r="5" fill="#0A0C10"/><circle cx="46" cy="42" r="5" fill="#0A0C10"/><path d="M22 22l-5 8h30l-7-8z"/></svg>',
+  home: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 30L32 10l24 20"/><path d="M14 26v28h36V26"/><rect x="21" y="32" width="9" height="9"/><rect x="34" y="32" width="9" height="9"/></svg>',
+  biz: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 54V22h48v32"/><path d="M6 22l6-10h40l6 10"/><rect x="14" y="30" width="14" height="16"/><rect x="34" y="30" width="16" height="24"/></svg>',
+  shield: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+};
+const WX = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="#FFD000" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  partly: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="9" cy="9" r="3.5" stroke="#FFD000"/><path d="M8 19h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 19z" stroke="#c9ced8"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="#c9ced8" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3 2A3 3 0 0 0 7 18z"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3 2A3 3 0 0 0 7 14z" stroke="#c9ced8"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" stroke="#7cc4ff"/></svg>',
+  storm: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3 2A3 3 0 0 0 7 14z" stroke="#c9ced8"/><path d="M12 15l-2 4h3l-2 4" stroke="#FFD000"/></svg>',
+  fog: '<svg viewBox="0 0 24 24" fill="none" stroke="#c9ced8" stroke-width="2"><path d="M4 9h16M6 13h12M4 17h16"/></svg>',
+};
+
+function answers() {
+  if (S.kind === 'auto') {
+    return { kind: 'auto', vehicle: S.vehicle, coverage: S.coverage, addons: S.addons, front_shade: S.front_shade, back_shade: S.back_shade };
+  }
+  return { kind: S.kind, counts: S.counts, stories: S.stories, removal: S.removal, after_hours: S.after_hours };
+}
+const priced = () => quote(S.cfg, answers());
+const vehicle = () => S.cfg.auto.vehicles.find((v) => v.id === S.vehicle);
+
+// ------------------------------------------------------------------ screens
+const screens = {
+  kind() {
+    return {
+      html: `<div class="kicker">INSTANT PRICE</div><h1>What are we tinting?</h1>
+        <p class="sub">Your price in under a minute. We come to you.</p>
+        <div class="grid one">
+          ${[['auto', 'Vehicle', 'Car, truck, SUV, van', ICON.car], ['home', 'Home', 'Heat, glare, privacy', ICON.home], ['biz', 'Business', 'Storefront, office', ICON.biz]]
+            .map(([k, t, s, i]) => `<button type="button" class="tile big ${S.kind === k ? 'on' : ''}" data-kind="${k}">${i}<div><b>${t}</b><span>${s}</span></div></button>`).join('')}
+        </div>`,
+      ok: !!S.kind,
+      wire(root) {
+        root.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => {
+          if (S.kind !== b.dataset.kind) { S.kind = b.dataset.kind; S.days = null; }
+          go(1);
+        });
+      },
+    };
+  },
+
+  vehicle() {
+    return {
+      html: `<div class="kicker">STEP 1 · VEHICLE</div><h1>What do you drive?</h1>
+        <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name.split(/[:/]/)[0].trim())}</b><span>${esc(v.name.includes(':') || v.name.includes('/') ? v.name.split(/[:/]/).slice(1).join('/').trim() : '')}</span></button>`).join('')}</div>`,
+      ok: !!S.vehicle,
+      wire(root) {
+        root.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => {
+          S.vehicle = b.dataset.v;
+          const v = vehicle();
+          if (S.back_shade != null && !legalShades(S.cfg.auto.shades, v, 'back').includes(S.back_shade)) S.back_shade = null;
+          S.days = null;
+          go(1);
+        });
+      },
+    };
+  },
+
+  windows() {
+    const c = S.cfg.auto;
+    return {
+      html: `<div class="kicker">STEP 2 · WINDOWS</div><h1>Which windows?</h1>
+        <div class="grid one">
+          <button type="button" class="tile ${S.coverage === 'full' ? 'on' : ''}" data-c="full"><b>All sides + back</b><span>Most popular · every window behind the windshield</span></button>
+          <button type="button" class="tile ${S.coverage === 'fronts' ? 'on' : ''}" data-c="fronts"><b>Front 2 only</b><span>Match the factory-dark back windows</span></button>
+        </div>
+        <div class="row-label">Add anything?</div>
+        <div class="chips">${c.addons.map((a) => `<button type="button" class="chip ${S.addons.includes(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" aria-pressed="${S.addons.includes(a.id)}">${S.addons.includes(a.id) ? '✓ ' : '+ '}${esc(a.name)}<small>${dollars(a.price)}</small></button>`).join('')}</div>`,
+      ok: true,
+      wire(root) {
+        root.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { S.coverage = b.dataset.c; S.days = null; render(); });
+        root.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+          const id = b.dataset.a;
+          S.addons = S.addons.includes(id) ? S.addons.filter((x) => x !== id) : [...S.addons, id];
+          S.days = null; render();
+        });
+      },
+    };
+  },
+
+  shade() {
+    const v = vehicle();
+    const fronts = legalShades(S.cfg.auto.shades, v, 'front');
+    const backs = legalShades(S.cfg.auto.shades, v, 'back');
+    const row = (list, key) => `<div class="shades">${list.map((s) => `<button type="button" class="shade ${S[key] === s ? 'on' : ''}" style="--a:${((100 - s) / 100 * .92).toFixed(2)}" data-k="${key}" data-s="${s}" aria-label="${s} percent"><span>${s}%</span></button>`).join('')}</div>`;
+    return {
+      html: `<div class="kicker">STEP 3 · SHADE</div><h1>How dark?</h1>
+        <p class="sub">Lower % = darker. Not sure? Skip it and we'll help you pick on site.</p>
+        <div class="row-label">Front side windows</div>${row(fronts, 'front_shade')}
+        ${S.coverage === 'full' ? `<div class="row-label">Back windows</div>${row(backs, 'back_shade')}` : ''}
+        <p class="note">Only Florida-legal shades are shown for your ${esc(v ? v.name.toLowerCase() : 'vehicle')}. Medical exemption? Tell us in the notes.</p>`,
+      ok: true,
+      next: S.front_shade == null && S.back_shade == null ? 'Skip · help me pick' : 'Next',
+      wire(root) {
+        root.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => {
+          const k = b.dataset.k, s = Number(b.dataset.s);
+          S[k] = S[k] === s ? null : s; render();
+        });
+      },
+    };
+  },
+
+  glass() {
+    const c = S.cfg[S.kind];
+    const total = c.sizes.reduce((n, s) => n + (S.counts[s.id] || 0), 0);
+    return {
+      html: `<div class="kicker">STEP 1 · WINDOWS</div><h1>How many windows?</h1>
+        <p class="sub">A rough count is fine. We measure on site.</p>
+        <div class="steppers">${c.sizes.map((s) => `<div class="stepper"><div><b>${esc(s.name)}</b><small>from ${dollars(s.carbon)} each</small></div>
+          <div class="ctl"><button type="button" data-d="-1" data-id="${esc(s.id)}" aria-label="Fewer">−</button><output>${S.counts[s.id] || 0}</output><button type="button" data-d="1" data-id="${esc(s.id)}" aria-label="More">+</button></div></div>`).join('')}</div>`,
+      ok: total > 0,
+      wire(root) {
+        root.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => {
+          const id = b.dataset.id;
+          S.counts[id] = Math.max(0, Math.min(200, (S.counts[id] || 0) + Number(b.dataset.d)));
+          S.days = null; render();
+        });
+      },
+    };
+  },
+
+  details() {
+    const c = S.cfg[S.kind];
+    const yesNo = (key, label, sub) => `<div class="row-label">${label}${sub ? ' <span style="text-transform:none;letter-spacing:0">· ' + sub + '</span>' : ''}</div>
+      <div class="chips"><button type="button" class="chip ${!S[key] ? 'on' : ''}" data-yn="${key}" data-v="0">No</button><button type="button" class="chip ${S[key] ? 'on' : ''}" data-yn="${key}" data-v="1">Yes</button></div>`;
+    return {
+      html: `<div class="kicker">STEP 2 · DETAILS</div><h1>A few details</h1>
+        <div class="row-label">How many stories?</div>
+        <div class="chips">${[[1, '1 story'], [2, '2 stories'], [3, '3+ stories']].map(([n, t]) => `<button type="button" class="chip ${S.stories === n ? 'on' : ''}" data-st="${n}">${t}</button>`).join('')}</div>
+        ${yesNo('removal', 'Old film to remove first?', '')}
+        ${S.kind === 'biz' && c.after_hours_pct ? yesNo('after_hours', 'Need it done after hours?', 'so we don\'t interrupt business') : ''}`,
+      ok: true,
+      wire(root) {
+        root.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { S.stories = Number(b.dataset.st); S.days = null; render(); });
+        root.querySelectorAll('[data-yn]').forEach((b) => b.onclick = () => { S[b.dataset.yn] = b.dataset.v === '1'; S.days = null; render(); });
+      },
+    };
+  },
+
+  price() {
+    const q = priced();
+    if (q.error) return { html: `<p class="err">${esc(q.error)}</p>`, ok: false };
+    const perks = {
+      carbon: ['Blocks heat + glare', 'Won\'t fade purple', 'No phone/GPS interference'],
+      ceramic: ['Our best heat rejection', 'Up to 98% infrared blocked', 'Clearest view day + night'],
+    };
+    return {
+      html: `<div class="kicker">YOUR PRICE</div><h1>${q.estimate ? 'Your estimate' : 'Pick your film'}</h1>
+        <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
+          ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
+          <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
+          <div class="amt">${dollars(q[f])}</div>
+          <ul>${perks[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>
+        ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
+        <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${dollars(l[S.film])}</td></tr>`).join('')}</table></details>
+        ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}`,
+      ok: true,
+      next: 'Pick a time',
+      wire(root) {
+        root.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { S.film = b.dataset.f; render(); });
+      },
+    };
+  },
+
+  day() {
+    const q = priced();
+    if (!S.days || S.daysFor !== q.minutes) {
+      loadDays(q.minutes);
+      return { html: '<div class="kicker">STEP · TIME</div><h1>Pick a day</h1><p class="loading">Checking the schedule…</p>', ok: false };
+    }
+    const sel = S.days.find((d) => d.date === S.date);
+    const dayBtn = (d) => {
+      const dt = new Date(d.date + 'T12:00:00Z');
+      const dw = dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' }).toUpperCase();
+      const temp = d.wx ? (d.wx.hi ?? d.wx.lo) : null;
+      const wx = d.wx && temp != null ? `${WX[d.wx.icon] || ''}<span>${temp}°${d.wx.rain >= 20 ? ` <span class="rain">${d.wx.rain}%</span>` : ''}</span>` : '';
+      const st = d.status === 'open' ? '' : `<div class="st">${d.status === 'full' ? 'Full' : 'Closed'}</div>`;
+      return `<button type="button" class="day ${S.date === d.date ? 'on' : ''}" data-day="${d.date}" ${d.status !== 'open' ? 'disabled' : ''}>
+        <div class="dw">${dw}</div><div class="dn">${dt.getUTCDate()}</div>${st || `<div class="wx">${wx}</div>`}</button>`;
+    };
+    const names = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
+    let wxLine = '';
+    if (sel && sel.wx) {
+      const wet = sel.wx.rain >= 50;
+      wxLine = `<div class="wxline ${wet ? 'wet' : ''}">${WX[sel.wx.icon] || ''}<span>${esc(sel.wx.text)} · ${sel.wx.hi ?? sel.wx.lo}°${sel.wx.rain ? ' · ' + sel.wx.rain + '% rain' : ''}${wet ? '. We need dry glass, so we\'ll text you if the weather moves us.' : ''}</span></div>`;
+    }
+    const open = S.days.filter((d) => d.status === 'open');
+    return {
+      html: `<div class="kicker">STEP · TIME</div><h1>Pick a day</h1>
+        ${open.length ? '' : '<p class="err">No open times online right now. Call or text (727) 598-TINT and we\'ll fit you in.</p>'}
+        <div class="days" id="days">${S.days.map(dayBtn).join('')}</div>
+        ${sel ? `<div class="row-label">Arrival window · about ${hours(q.minutes)} of work</div>
+          <div class="wins">${sel.windows.map((w) => `<button type="button" class="win ${S.slot === w.slot ? 'on' : ''}" data-slot="${w.slot}" ${w.ok ? '' : 'disabled'}><b>${names[w.slot]}</b><span>${w.ok ? esc(w.label) : 'Full'}</span></button>`).join('')}</div>${wxLine}`
+          : '<p class="note">Tap a day to see open times. Forecast shown for the next 7 days.</p>'}`,
+      ok: !!(sel && S.slot && sel.windows.some((w) => w.slot === S.slot && w.ok)),
+      wire(root) {
+        root.querySelectorAll('[data-day]').forEach((b) => b.onclick = () => {
+          S.date = b.dataset.day; S.slot = null;
+          const d = S.days.find((x) => x.date === S.date);
+          const okW = d.windows.filter((w) => w.ok);
+          if (okW.length === 1) S.slot = okW[0].slot;
+          render(true);
+        });
+        root.querySelectorAll('[data-slot]').forEach((b) => b.onclick = () => { S.slot = b.dataset.slot; render(true); });
+      },
+    };
+  },
+
+  contact() {
+    const q = priced();
+    const d = S.days.find((x) => x.date === S.date);
+    const w = d && d.windows.find((x) => x.slot === S.slot);
+    const c = S.contact;
+    return {
+      html: `<div class="kicker">LAST STEP</div><h1>Where do we come?</h1>
+        <div class="recap"><b>${dollars(q[S.film])}</b>${q.estimate ? ' est.' : ''} · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(dayName(S.date))} · ${esc(w ? w.label : '')} arrival</div>
+        <form class="form" id="cform" autocomplete="on" onsubmit="return false">
+          <div class="two"><label>Name<input name="name" autocomplete="name" value="${esc(c.name)}" required></label>
+          <label>Mobile<input name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(c.phone)}" required></label></div>
+          <label>Address we come to<input name="address" autocomplete="street-address" value="${esc(c.address)}" placeholder="Street, city" required></label>
+          <label>Email (optional)<input name="email" type="email" autocomplete="email" value="${esc(c.email)}"></label>
+          <label>Anything we should know? (optional)<textarea name="notes" placeholder="Gate code, garage available, shade questions…">${esc(c.notes)}</textarea></label>
+          <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        </form>
+        <p class="fine">By booking you agree we can call or text this number about your appointment. Msg &amp; data rates may apply. Reply STOP to opt out.</p>
+        ${S.error ? `<p class="err">${esc(S.error)}</p>` : ''}`,
+      ok: contactOk() && !S.sending,
+      next: S.sending ? 'Sending…' : (S.cfg.online.auto_confirm ? 'Book it' : 'Request this time'),
+      wire(root) {
+        const f = root.querySelector('#cform');
+        const sync = () => {
+          for (const k of Object.keys(S.contact)) if (f.elements[k]) S.contact[k] = f.elements[k].value;
+          $('next').disabled = !contactOk();
+        };
+        f.addEventListener('input', sync);
+        f.addEventListener('change', sync); // phone autofill
+      },
+      action: submit,
+    };
+  },
+
+  done() {
+    const r = S.result;
+    const confirmed = r.status === 'confirmed';
+    return {
+      html: `<div class="done"><div class="check"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <div class="kicker">${confirmed ? 'YOU\'RE BOOKED' : 'REQUEST SENT'}</div>
+        <h1>${confirmed ? 'See you soon!' : 'Got it!'}</h1>
+        <p class="sub" style="margin:0 0 14px">${confirmed ? 'We\'ll text you the day before with a closer arrival time.' : 'We\'ll text you shortly to confirm your time.'}</p>
+        <div class="recap" style="text-align:left"><b>${esc(r.price)}</b><br>${esc(r.when)}<br>${esc(r.summary)}</div>
+        <div class="cta"><a class="y" href="sms:7275988468">Text us</a><a class="o" href="/">Back to site</a></div></div>`,
+      ok: false, hideBar: true,
+    };
+  },
+};
+
+function hours(min) { const h = min / 60; return (Number.isInteger(h) ? h : h.toFixed(1)) + ' hour' + (h === 1 ? '' : 's'); }
+function dayName(s) { return new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' }); }
+function contactOk() {
+  const c = S.contact;
+  return c.name.trim().length > 1 && c.phone.replace(/\D/g, '').length >= 10 && c.address.trim().length >= 6;
+}
+
+async function loadDays(minutes) {
+  if (loadDays.busy === minutes) return;
+  loadDays.busy = minutes;
+  try {
+    const res = await fetch('/api/book/days?minutes=' + minutes);
+    const data = await res.json();
+    S.days = data.days || []; S.daysFor = minutes;
+    const d = S.days.find((x) => x.date === S.date);
+    if (!d || d.status !== 'open') { S.date = null; S.slot = null; }
+  } catch {
+    S.days = []; S.daysFor = minutes;
+  }
+  loadDays.busy = 0;
+  if (S.step === 'day') render();
+}
+
+async function submit() {
+  if (preview && !S.cfg.online.enabled) { S.error = 'Preview only: online booking is turned off in SETUP.'; render(); return; }
+  S.sending = true; S.error = ''; render();
+  const f = $('cform');
+  try {
+    const res = await fetch('/api/book', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers: answers(), film: S.film, date: S.date, slot: S.slot, ...S.contact, website: f ? f.elements.website.value : '' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      S.error = data.error || 'Something went wrong. Please call or text (727) 598-TINT.';
+      if (data.refresh) { S.days = null; S.slot = null; S.sending = false; S.step = 'day'; render(); return; }
+    } else {
+      S.result = data; S.step = 'done';
+    }
+  } catch {
+    S.error = 'No connection. Please try again, or call or text (727) 598-TINT.';
+  }
+  S.sending = false;
+  render();
+}
+
+// ------------------------------------------------------------------ frame
+function go(dir) {
+  const f = flow();
+  const i = f.indexOf(S.step);
+  S.step = f[Math.max(0, Math.min(f.length - 1, i + dir))];
+  S.error = '';
+  render();
+  $('screen').scrollTop = 0;
+}
+
+function render(keepScroll) {
+  const scr = $('screen');
+  const keep = keepScroll ? { y: scr.scrollTop, x: (scr.querySelector('#days') || {}).scrollLeft } : null;
+  const s = screens[S.step]();
+  const banner = !S.cfg.online.enabled ? '<div class="banner">Preview: online booking is OFF. Customers can\'t see this yet.</div>' : '';
+  scr.innerHTML = (S.step !== 'done' ? banner : '') + s.html;
+  if (s.wire) s.wire(scr);
+  if (keep) { scr.scrollTop = keep.y; const d = scr.querySelector('#days'); if (d && keep.x) d.scrollLeft = keep.x; }
+  else { const on = scr.querySelector('.day.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  const f = flow();
+  const i = f.indexOf(S.step);
+  $('meter').innerHTML = f.slice(0, -1).map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('');
+  $('bar').style.display = s.hideBar ? 'none' : '';
+  $('back').style.visibility = i > 0 ? 'visible' : 'hidden';
+  $('next').textContent = s.next || 'Next';
+  $('next').disabled = !s.ok;
+  $('next').onclick = s.action || (() => go(1));
+}
+
+function closed() {
+  $('screen').innerHTML = `<div class="done"><div class="kicker">ONLINE BOOKING</div><h1>Coming soon</h1>
+    <p class="sub" style="margin:0">Instant prices are almost ready. For now, call or text and we'll quote you fast.</p>
+    <div class="cta"><a class="y" href="tel:7275988468">Call</a><a class="o" href="sms:7275988468">Text</a><a class="o" href="contact.html">Quote form</a></div></div>`;
+  $('bar').style.display = 'none';
+}
+
+$('back').onclick = () => go(-1);
+
+(async () => {
+  try {
+    const res = await fetch('/api/book/config', { cache: 'no-store' });
+    S.cfg = await res.json();
+  } catch {
+    closed(); return;
+  }
+  if (!S.cfg.online.enabled && !preview) { closed(); return; }
+  render();
+})();

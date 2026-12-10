@@ -40,6 +40,16 @@
     return label + ' - ' + slot;
   };
 
+  // Once the owner turns on online booking (admin SETUP), the main quote buttons go to the
+  // instant-price page instead of the contact form. Off = nothing changes.
+  document.addEventListener('DOMContentLoaded', function () {
+    const links = document.querySelectorAll('a[data-instant]');
+    if (!links.length) return;
+    fetch('/api/book/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
+      if (cfg && cfg.online && cfg.online.enabled) links.forEach(function (a) { a.href = '/quote'; });
+    }).catch(function () {});
+  });
+
   // No picking days in the past.
   document.addEventListener('DOMContentLoaded', function () {
     const now = new Date();

@@ -13,6 +13,29 @@
 - Customer asks for a day + AM/PM on the form -> shows as a ticket in INCOMING -> owner taps
   BOOK IT -> job goes on the board, ticket becomes Booked.
 
+## Instant price + online booking (`/quote`)
+- Customer page `quote.html` + `js/quote.js`. Price math lives in ONE file, `js/pricing.js`, used by the
+  page and by the Worker (`src/booking.js`), which re-prices every booking itself.
+- Owner sets everything in the admin **SETUP** tab (`admin/setup.js`): online booking on/off, "I OK each
+  one" vs "book instantly", hours per weekday, days off, vehicle / home / business prices, route start,
+  notifications. Stored as JSON in the `settings` table (`src/settings.js` clamps every value).
+- Customers pick an **arrival window** (morning <12, afternoon 12-5, evening 5+), clipped to his hours.
+  A window is offered only if the job fits after the jobs already booked (+30 min travel) and finishes
+  by closing time. Online bookings land as `pending` -> INCOMING "Needs OK" -> CONFIRM + TEXT.
+- While online booking is OFF: `/quote` says "coming soon" (owner can see `/quote?preview`), the API
+  refuses bookings, and the site's quote buttons (`a[data-instant]`) keep going to the contact form.
+- Weather: US National Weather Service 7-day forecast for the service area (`src/weather.js`), cached 1 h.
+
+## Route planner
+Tap a day on the board. Jobs stay in window order; inside a window: shortest drive / farthest first /
+closest first. Addresses are looked up once with the US Census geocoder (`src/geo.js`). "Open in Google
+Maps" hands the ordered stops to Maps. Route start (home) is private: never sent to the public pages.
+
+## Push notifications
+Web Push (`src/push.js`, `admin/sw.js`), no libraries. Needs the Worker secret `VAPID_PRIVATE_JWK`
+(a P-256 private key JWK). Sends: new online booking, new quote request, 7am "today's jobs" (cron).
+iPhone: the admin must be added to the Home Screen first, then SETUP -> NOTIFICATIONS -> turn on.
+
 ## Go-live steps (one time)
 1. `npx wrangler d1 create solarshield-admin` -> put the `database_id` in `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply solarshield-admin --remote`

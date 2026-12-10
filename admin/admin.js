@@ -5,7 +5,7 @@
 
   const TZ = 'America/New_York';
   const SERVICES = ['Automotive Tint', 'Residential Tint', 'Commercial Tint', 'Fleet Tint', 'Windshield Tint', 'Removal and Retint'];
-  const SLOT_LABEL = { morning: 'Morning', afternoon: 'Afternoon', allday: 'All day', flexible: 'Flexible' };
+  const SLOT_LABEL = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', allday: 'All day', flexible: 'Flexible' };
   const STATUS_LABEL = { new: 'New', contacted: 'Contacted', booked: 'Booked', lost: 'Lost', archived: 'Archived' };
   const DOW = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -15,6 +15,8 @@
     anchor: todayStr(),
     requests: [],
     bookings: [],
+    pending: [],
+    wx: {},
   };
 
   const $ = (id) => document.getElementById(id);
@@ -88,9 +90,16 @@
 
   // ------------------------------------------------------------ data
   async function loadRequests() {
-    const { requests } = await api('requests?status=' + encodeURIComponent(state.reqFilter));
+    const [{ requests }, { bookings }] = await Promise.all([
+      api('requests?status=' + encodeURIComponent(state.reqFilter)),
+      api('bookings?status=pending'),
+    ]);
     state.requests = requests;
+    state.pending = bookings;
     renderTickets();
+  }
+  async function loadWeather() {
+    try { state.wx = (await (await fetch('/api/weather')).json()).days || {}; } catch { state.wx = {}; }
   }
   function visibleRange() {
     if (state.view === 'week') return [state.anchor, addDays(state.anchor, 6)]; // rolling 7 days
@@ -109,18 +118,29 @@
     $('pulse').innerHTML =
       `<b class="${s.new_requests ? 'hot' : ''}">${s.new_requests} new</b> request${s.new_requests === 1 ? '' : 's'} · ` +
       `<b>${s.today_jobs}</b> job${s.today_jobs === 1 ? '' : 's'} today · <b>${s.upcoming_jobs}</b> booked ahead`;
-    $('tab-count').textContent = s.new_requests ? s.new_requests : '';
+    if (s.pending) $('pulse').innerHTML = `<b class="hot">${s.pending} to OK</b> · ` + $('pulse').innerHTML;
+    $('tab-count').textContent = (s.new_requests + s.pending) || '';
   }
   function refreshAll() { return Promise.all([loadRequests(), loadBookings(), loadPulse()]).catch(() => {}); }
 
   // ------------------------------------------------------------ incoming tickets
+  // Online bookings waiting for his OK sit on top of the request tickets.
+  function pendingHtml(b) {
+    return `<li class="ticket new online" data-booking="${b.id}">
+        <div class="t-row"><span class="t-no">ONLINE BOOKING</span><span class="t-when">${esc(fmtStamp(b.created_at))}</span></div>
+        <div class="t-name">${esc(b.name)}</div>
+        <div class="t-what">${esc(b.vehicle || shortSvc(b.service))}</div>
+        <div class="t-foot"><span class="stamp okme">Needs OK</span><span class="wish">${esc(fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + (SLOT_LABEL[b.slot] || ''))}</span><span class="wish">${esc(b.price)}</span></div>
+      </li>`;
+  }
   function renderTickets() {
     const list = $('tickets');
+    const pend = state.pending.map(pendingHtml).join('');
     if (!state.requests.length) {
-      list.innerHTML = `<li class="empty">${state.reqFilter === 'open' ? 'No open requests. Nice.' : 'Nothing here yet.'}</li>`;
+      list.innerHTML = pend + (pend ? '' : `<li class="empty">${state.reqFilter === 'open' ? 'No open requests. Nice.' : 'Nothing here yet.'}</li>`);
       return;
     }
-    list.innerHTML = state.requests.map((r) => `
+    list.innerHTML = pend + state.requests.map((r) => `
       <li class="ticket ${r.status === 'new' ? 'new' : ''}" data-id="${r.id}">
         <div class="t-row"><span class="t-no">${ticketNo(r.id)}</span><span class="t-when">${esc(fmtStamp(r.created_at))}</span></div>
         <div class="t-name">${esc(r.name)}</div>
@@ -131,8 +151,8 @@
 
   // ------------------------------------------------------------ board
   function chipHtml(b) {
-    const when = b.start_time ? fmtTime(b.start_time) + ' · ' : '';
-    return `<div class="chip ${svcClass(b.service)} ${b.status === 'done' ? 'done' : ''} ${b.slot === 'allday' ? 'allday' : ''}" data-booking="${b.id}">
+    const when = b.start_time ? fmtTime(b.start_time) + ' · ' : b.slot === 'evening' ? 'Eve · ' : '';
+    return `<div class="chip ${svcClass(b.service)} ${b.status === 'done' ? 'done' : ''} ${b.status === 'pending' ? 'pending' : ''} ${b.slot === 'allday' ? 'allday' : ''}" data-booking="${b.id}">
       <b>${esc(b.name)}</b><span>${esc(when + (shortSvc(b.service) || ''))}${b.vehicle ? ' · ' + esc(b.vehicle) : ''}</span></div>`;
   }
   function renderBoard() {
@@ -146,12 +166,15 @@
       for (let i = 0; i < 7; i++) {
         const day = addDays(from, i);
         const jobs = live.filter((b) => b.date === day);
-        const am = jobs.filter((b) => b.slot !== 'afternoon');
-        const pm = jobs.filter((b) => b.slot === 'afternoon' || b.slot === 'allday');
+        const am = jobs.filter((b) => b.slot === 'morning' || b.slot === 'allday');
+        const pm = jobs.filter((b) => b.slot === 'afternoon' || b.slot === 'evening' || b.slot === 'allday');
+        const wx = state.wx[day];
         html += `<div class="day ${day === today ? 'today' : ''} ${day < today ? 'past' : ''}">
-          <div class="day-head"><span class="dow">${fmtDay(day, { weekday: 'short' }).toUpperCase()}</span><span class="num">${Number(day.slice(8))}</span></div>
+          <button type="button" class="day-head" data-route="${day}" title="Plan this day's route"><span class="dow">${fmtDay(day, { weekday: 'short' }).toUpperCase()}</span><span class="num">${Number(day.slice(8))}</span>
+            ${wx && (wx.hi ?? wx.lo) != null ? `<span class="wx-mini ${wx.rain >= 50 ? 'wet' : ''}">${wx.hi ?? wx.lo}°${wx.rain >= 20 ? ' · ' + wx.rain + '%' : ''}</span>` : ''}
+            ${jobs.length > 1 ? '<span class="route-go">ROUTE</span>' : ''}</button>
           <div class="lane" data-label="AM" data-date="${day}" data-slot="morning">${am.map(chipHtml).join('')}</div>
-          <div class="lane" data-label="PM" data-date="${day}" data-slot="afternoon">${pm.map(chipHtml).join('')}</div>
+          <div class="lane" data-label="PM · EVE" data-date="${day}" data-slot="afternoon">${pm.map(chipHtml).join('')}</div>
         </div>`;
       }
       $('week').innerHTML = html;
@@ -243,12 +266,28 @@
     }));
   }
 
-  function openBooking(id) {
-    const b = state.bookings.find((x) => x.id === id);
+  function confirmText(b, ok) {
+    const when = fmtDay(b.date, { weekday: 'long', month: 'short', day: 'numeric' }) + ', ' + (SLOT_LABEL[b.slot] || '').toLowerCase();
+    return ok
+      ? `Hi ${firstName(b.name)}, this is SolarShield Mobile Tinting. You're confirmed for ${when} (${b.price}). We'll text a closer arrival time the day before. Thanks!`
+      : `Hi ${firstName(b.name)}, this is SolarShield Mobile Tinting. Sorry, we can't make ${when} work. Reply with another day that suits you and we'll get you in!`;
+  }
+  async function openBookingById(id) {
+    let b = state.bookings.find((x) => x.id === id) || state.pending.find((x) => x.id === id);
+    if (!b) {
+      const { bookings } = await api('bookings?status=pending');
+      state.pending = bookings;
+      b = bookings.find((x) => x.id === id);
+    }
+    if (b) openBooking(b.id, b);
+  }
+  function openBooking(id, given) {
+    const b = given || state.bookings.find((x) => x.id === id) || state.pending.find((x) => x.id === id);
     if (!b) return;
+    const wx = state.wx[b.date];
     const when = fmtDay(b.date, { weekday: 'long', month: 'short', day: 'numeric' }) + ' · ' + SLOT_LABEL[b.slot] + (b.start_time ? ' · ' + fmtTime(b.start_time) : '');
     openDrawer(`
-      <div class="d-kicker">JOB · ${esc(b.status.toUpperCase())}</div>
+      <div class="d-kicker">${b.status === 'pending' ? 'ONLINE BOOKING · NEEDS YOUR OK' : 'JOB · ' + esc(b.status.toUpperCase())}</div>
       <div class="d-title">${esc(b.name)}</div>
       ${contactButtons(b.phone, b.address)}
       <dl class="facts">
@@ -257,13 +296,18 @@
         <dt>Service</dt><dd>${esc(b.service || '—')}</dd>
         <dt>Vehicle / place</dt><dd>${esc(b.vehicle || '—')}</dd>
         <dt>Price</dt><dd>${esc(b.price || '—')}</dd>
+        ${b.email ? `<dt>Email</dt><dd>${esc(b.email)}</dd>` : ''}
+        ${wx ? `<dt>Weather</dt><dd>${esc(wx.text)} · ${esc(wx.hi ?? wx.lo)}°${wx.rain ? ' · ' + esc(wx.rain) + '% rain' : ''}</dd>` : ''}
         <dt>Notes</dt><dd>${esc(b.notes || '—')}</dd>
         ${b.request_id ? `<dt>From</dt><dd>Request ${ticketNo(b.request_id)}</dd>` : ''}
       </dl>
+      ${b.status === 'pending' ? `<div class="d-actions">
+        <button type="button" class="btn-yellow" data-act="ok">CONFIRM + TEXT</button>
+        <button type="button" class="btn-line danger" data-act="no">Can't make it</button></div>` : ''}
       <div class="d-actions">
-        ${b.status !== 'cancelled' ? '<button type="button" class="btn-yellow" data-act="receipt">RECEIPT</button>' : ''}
+        ${b.status !== 'cancelled' && b.status !== 'pending' ? '<button type="button" class="btn-yellow" data-act="receipt">RECEIPT</button>' : ''}
         ${b.status === 'confirmed' ? '<button type="button" class="btn-line" data-act="done">Mark done</button>' : ''}
-        ${b.status !== 'confirmed' ? '<button type="button" class="btn-line" data-act="reopen">Back to confirmed</button>' : ''}
+        ${b.status !== 'confirmed' && b.status !== 'pending' ? '<button type="button" class="btn-line" data-act="reopen">Back to confirmed</button>' : ''}
         <button type="button" class="btn-line" data-act="edit">Edit / move</button>
         ${b.status !== 'cancelled' ? '<button type="button" class="btn-line danger" data-act="cancel">Cancel job</button>' : ''}
       </div>
@@ -281,6 +325,16 @@
       toast(msg); closeDrawer(); refreshAll();
     };
     body.querySelector('[data-act="done"]')?.addEventListener('click', set('done', 'Job done'));
+    const answer = (ok) => async () => {
+      if (!ok && !confirm('Turn down ' + b.name + '\'s booking? It comes off the board.')) return;
+      await api('bookings/' + b.id, { method: 'PATCH', body: { status: ok ? 'confirmed' : 'cancelled' } });
+      toast(ok ? 'Confirmed' : 'Turned down');
+      refreshAll();
+      if (b.phone) location.href = smsLink(b.phone, confirmText(b, ok));
+      closeDrawer();
+    };
+    body.querySelector('[data-act="ok"]')?.addEventListener('click', answer(true));
+    body.querySelector('[data-act="no"]')?.addEventListener('click', answer(false));
     body.querySelector('[data-act="reopen"]')?.addEventListener('click', set('confirmed', 'Back on the board'));
     body.querySelector('[data-act="cancel"]')?.addEventListener('click', () => {
       if (confirm('Cancel the job for ' + b.name + '?')) set('cancelled', 'Job cancelled')();
@@ -301,13 +355,14 @@
         <label>Date<input type="date" name="date" required value="${esc(p.date || todayStr())}"></label>
         <label>Start time (optional)<input type="time" name="start_time" value="${esc(p.start_time || '')}"></label>
         <div class="full"><div class="slots" id="slot-pick">
-          ${['morning', 'afternoon', 'allday'].map((s) => `<button type="button" data-s="${s}" class="${(p.slot || 'morning') === s ? 'on' : ''}">${SLOT_LABEL[s]}</button>`).join('')}
+          ${['morning', 'afternoon', 'evening', 'allday'].map((s) => `<button type="button" data-s="${s}" class="${(p.slot || 'morning') === s ? 'on' : ''}">${SLOT_LABEL[s]}</button>`).join('')}
         </div></div>
         <label>How long<select name="duration_min">${durOpts.map(([v, t]) => `<option value="${v}" ${v === dur ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Price<input name="price" placeholder="$" value="${esc(p.price || '')}"></label>
         <label class="full">Customer<input name="name" required value="${esc(p.name || '')}"></label>
         <label>Phone<input name="phone" type="tel" value="${esc(p.phone || '')}"></label>
-        <label>Service<select name="service">${svcOpts.map((s) => `<option ${s === p.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+        <label>Email<input name="email" type="email" value="${esc(p.email || '')}"></label>
+        <label class="full">Service<select name="service">${svcOpts.map((s) => `<option ${s === p.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         <label class="full">Address<input name="address" placeholder="Where he's tinting" value="${esc(p.address || '')}"></label>
         <label class="full">Vehicle / place<input name="vehicle" value="${esc(p.vehicle || '')}"></label>
         <label class="full">Notes<textarea name="notes">${esc(p.notes || '')}</textarea></label>
@@ -469,9 +524,12 @@
 
   // ------------------------------------------------------------ events
   $('tickets').addEventListener('click', (e) => {
-    const t = e.target.closest('.ticket'); if (t) openRequest(Number(t.dataset.id));
+    const t = e.target.closest('.ticket'); if (!t) return;
+    if (t.dataset.booking) openBooking(Number(t.dataset.booking)); else openRequest(Number(t.dataset.id));
   });
   $('week').addEventListener('click', (e) => {
+    const head = e.target.closest('[data-route]');
+    if (head) return window.SSD.openRoute && window.SSD.openRoute(head.dataset.route);
     const chip = e.target.closest('.chip');
     if (chip) return openBooking(Number(chip.dataset.booking));
     const lane = e.target.closest('.lane');
@@ -510,16 +568,31 @@
 
   // phone tabs
   function showTab(name) {
+    if (name === 'setup') { if (window.SSD.openSetup) window.SSD.openSetup(); return; }
     $('tabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
     $('pane-incoming').classList.toggle('show', name === 'incoming');
     $('pane-board').classList.toggle('show', name === 'board');
   }
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+  $('setup-btn').addEventListener('click', () => showTab('setup'));
   showTab('incoming');
+
+  // shared with setup.js / route.js
+  window.SSD = { api, toast, esc, openDrawer, closeDrawer, todayStr, addDays, fmtDay, fmtTime, refreshAll, state, SLOT_LABEL, smsLink, showTab,
+    openBookingFromRoute: (j) => openBooking(j.id, j) };
+
+  // links from notifications: /admin/?booking=12, /admin/?route=2026-12-14
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('booking')) openBookingById(Number(qs.get('booking'))).catch(() => {});
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qs.get('route') || '')) setTimeout(() => window.SSD.openRoute && window.SSD.openRoute(qs.get('route')), 0);
+  if (qs.toString()) history.replaceState(null, '', location.pathname);
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(() => {});
 
   // keep it fresh while it's open on the shop phone
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAll(); });
   setInterval(() => { if (!document.hidden) { loadRequests().catch(() => {}); loadPulse().catch(() => {}); } }, 60000);
 
+  loadWeather().then(() => renderBoard());
   refreshAll();
 })();

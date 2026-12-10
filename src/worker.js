@@ -8,19 +8,30 @@
 //   misconfigured or the request comes in through another hostname. With no Access settings
 //   configured, the admin is simply closed.
 // - Local dev only: DEV_ADMIN_BYPASS=1 (in .dev.vars) opens the admin on localhost/127.0.0.1.
+// - /api/book/* + /api/weather are public (instant quote + online booking, see booking.js).
+//   Prices are always recomputed on the server.
+
+import { handleBook, localNow, clock } from './booking.js';
+import { loadConfig, loadHome, sanitize, saveSetting } from './settings.js';
+import { notifyOwner, pushReady, vapidPublicKey, validSubscription } from './push.js';
+import { geocode } from './geo.js';
+import { forecast } from './weather.js';
 
 const ADMIN_PATHS = /^\/(admin(\/|$)|api\/admin\/)/;
 const STATUSES = ['new', 'contacted', 'booked', 'lost', 'archived'];
-const SLOTS = ['morning', 'afternoon', 'allday'];
-const BOOKING_STATUSES = ['confirmed', 'done', 'cancelled'];
+const SLOTS = ['morning', 'afternoon', 'evening', 'allday'];
+const BOOKING_STATUSES = ['pending', 'confirmed', 'done', 'cancelled'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === '/api/quote') return await handleQuote(request, env);
+      if (url.pathname === '/api/quote') return await handleQuote(request, env, ctx);
+      if (url.pathname.startsWith('/api/book') || url.pathname === '/api/weather') {
+        return await handleBook(request, env, url, ctx, { json, clean, sha256 });
+      }
 
       const rcpt = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{20,40})\/?$/);
       if (rcpt) return await receiptPage(env, rcpt[1]);
@@ -33,7 +44,7 @@ export default {
         }
         const who = await adminIdentity(request, env, url);
         if (!who) return deny(url);
-        if (url.pathname.startsWith('/api/admin/')) return await handleAdminApi(request, env, url, who);
+        if (url.pathname.startsWith('/api/admin/')) return await handleAdminApi(request, env, url, who, ctx);
         const res = await env.ASSETS.fetch(request);
         return withHeaders(res, { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       }
@@ -44,11 +55,42 @@ export default {
       return json({ error: 'Server error' }, 500);
     }
   },
+
+  // Every morning (cron in wrangler.jsonc): "today's jobs" on the owner's phone.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(morningPush(env));
+  },
 };
+
+async function morningPush(env) {
+  const now = localNow();
+  if (Math.floor(now.minutes / 60) !== 7) return; // cron fires 11:00 + 12:00 UTC; only the one that is 7am in Florida sends
+  const sent = await env.DB.prepare("SELECT value FROM settings WHERE key = 'morning_push'").first();
+  if (sent && sent.value === JSON.stringify(now.date)) return;
+  await saveSetting(env, 'morning_push', now.date);
+  const { results = [] } = await env.DB.prepare(
+    "SELECT slot, start_time, status FROM bookings WHERE date = ? AND status IN ('confirmed','pending')").bind(now.date).all();
+  if (!results.length) return;
+  const order = { morning: 0, allday: 0, afternoon: 1, evening: 2 };
+  const label = { morning: 'morning', allday: 'all day', afternoon: 'afternoon', evening: 'evening' };
+  const firstJob = results.slice().sort((a, b) =>
+    (order[a.slot] ?? 3) - (order[b.slot] ?? 3) || (a.start_time || '99').localeCompare(b.start_time || '99'))[0];
+  const first = firstJob.start_time
+    ? clock(Number(firstJob.start_time.slice(0, 2)) * 60 + Number(firstJob.start_time.slice(3)))
+    : label[firstJob.slot] || 'morning';
+  const wx = (await forecast()).days[now.date];
+  const pending = results.filter((b) => b.status === 'pending').length;
+  await notifyOwner(env, {
+    title: `${results.length} job${results.length === 1 ? '' : 's'} today`,
+    body: [`First: ${first}`, wx ? `${wx.hi}°, ${wx.rain}% rain` : '', pending ? `${pending} still need your OK` : ''].filter(Boolean).join(' · ') + '\nTap to plan the route.',
+    url: '/admin/?route=' + now.date,
+    tag: 'morning-' + now.date,
+  });
+}
 
 // ---------------------------------------------------------------- public quote form
 
-async function handleQuote(request, env) {
+async function handleQuote(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const len = Number(request.headers.get('content-length') || 0);
   if (len > 20000) return json({ error: 'Too large' }, 413);
@@ -85,17 +127,23 @@ async function handleQuote(request, env) {
       clean(body.vehicle_details, 300), clean(body.details, 2000),
       preferredDate, preferredTime, clean(body.source, 80), ipHash)
     .run();
+  ctx.waitUntil(notifyOwner(env, {
+    title: 'New quote request',
+    body: [clean(body.service, 80) || 'Quote', clean(body.vehicle_details, 80)].filter(Boolean).join(' · '),
+    url: '/admin/',
+    tag: 'request',
+  }).catch(() => {}));
   return json({ ok: true });
 }
 
 // ---------------------------------------------------------------- admin API
 
-async function handleAdminApi(request, env, url, who) {
+async function handleAdminApi(request, env, url, who, ctx) {
   const m = request.method;
   const parts = url.pathname.replace(/^\/api\/admin\//, '').split('/').filter(Boolean);
   const [res, idStr] = parts;
-  const id = idStr ? parseInt(idStr, 10) : null;
-  if (idStr && !Number.isInteger(id)) return json({ error: 'Bad id' }, 400);
+  const id = idStr && res !== 'push' ? parseInt(idStr, 10) : null;
+  if (idStr && res !== 'push' && !Number.isInteger(id)) return json({ error: 'Bad id' }, 400);
 
   // State-changing calls must come from our own pages (blocks cross-site form posts).
   if (m !== 'GET') {
@@ -108,12 +156,13 @@ async function handleAdminApi(request, env, url, who) {
   if (res === 'summary' && m === 'GET') {
     const today = url.searchParams.get('today');
     const day = DATE_RE.test(today || '') ? today : new Date().toISOString().slice(0, 10);
-    const [newReq, todayJobs, upcoming] = await Promise.all([
+    const [newReq, todayJobs, upcoming, pending] = await Promise.all([
       env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'").first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND status != 'cancelled'").bind(day).first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE date >= ? AND status = 'confirmed'").bind(day).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE status = 'pending'").first(),
     ]);
-    return json({ new_requests: newReq.n, today_jobs: todayJobs.n, upcoming_jobs: upcoming.n });
+    return json({ new_requests: newReq.n, today_jobs: todayJobs.n, upcoming_jobs: upcoming.n, pending: pending.n });
   }
 
   if (res === 'requests') {
@@ -143,10 +192,14 @@ async function handleAdminApi(request, env, url, who) {
 
   if (res === 'bookings') {
     if (m === 'GET' && !id) {
+      if (url.searchParams.get('status') === 'pending') {
+        const rows = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'pending' ORDER BY date, slot LIMIT 100").all();
+        return json({ bookings: rows.results.map(stripPrivate) });
+      }
       const from = url.searchParams.get('from'); const to = url.searchParams.get('to');
       if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) return json({ error: 'from/to required' }, 400);
       const rows = await env.DB.prepare('SELECT * FROM bookings WHERE date BETWEEN ? AND ? ORDER BY date, slot, start_time').bind(from, to).all();
-      return json({ bookings: rows.results });
+      return json({ bookings: rows.results.map(stripPrivate) });
     }
     if (m === 'POST' && !id) {
       const b = await readJson(request);
@@ -154,14 +207,14 @@ async function handleAdminApi(request, env, url, who) {
       if (v.error) return json(v, 400);
       const requestId = Number.isInteger(b.request_id) ? b.request_id : null;
       const r = await env.DB.prepare(`INSERT INTO bookings
-          (created_at, request_id, date, slot, start_time, duration_min, name, phone, address, service, vehicle, price, notes, status)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')`)
+          (created_at, request_id, date, slot, start_time, duration_min, name, phone, address, service, vehicle, price, notes, status, email)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)`)
         .bind(new Date().toISOString(), requestId, v.date, v.slot, v.start_time, v.duration_min,
-          v.name, v.phone, v.address, v.service, v.vehicle, v.price, v.notes)
+          v.name, v.phone, v.address, v.service, v.vehicle, v.price, v.notes, v.email)
         .run();
       if (requestId) await env.DB.prepare("UPDATE requests SET status = 'booked' WHERE id = ?").bind(requestId).run();
       const row = await env.DB.prepare('SELECT * FROM bookings WHERE id = ?').bind(r.meta.last_row_id).first();
-      return json({ booking: row }, 201);
+      return json({ booking: stripPrivate(row) }, 201);
     }
     if (m === 'PATCH' && id) {
       const b = await readJson(request);
@@ -176,7 +229,7 @@ async function handleAdminApi(request, env, url, who) {
       await env.DB.prepare(`UPDATE bookings SET ${keys.map(k => k + ' = ?').join(', ')} WHERE id = ?`)
         .bind(...keys.map(k => v[k]), id).run();
       const row = await env.DB.prepare('SELECT * FROM bookings WHERE id = ?').bind(id).first();
-      return row ? json({ booking: row }) : json({ error: 'Not found' }, 404);
+      return row ? json({ booking: stripPrivate(row) }) : json({ error: 'Not found' }, 404);
     }
   }
 
@@ -209,6 +262,79 @@ async function handleAdminApi(request, env, url, who) {
       await env.DB.prepare('UPDATE receipts SET status = ? WHERE id = ?').bind(b.status, id).run();
       const row = await env.DB.prepare('SELECT * FROM receipts WHERE id = ?').bind(id).first();
       return row ? json({ receipt: receiptOut(row) }) : json({ error: 'Not found' }, 404);
+    }
+  }
+
+  // ---- SETUP: prices, hours, online booking, home base
+  if (res === 'settings') {
+    if (m === 'GET') {
+      const [config, home] = await Promise.all([loadConfig(env), loadHome(env)]);
+      return json({ config, home });
+    }
+    if (m === 'PUT') {
+      const b = await readJson(request);
+      const config = sanitize(b.config);
+      await saveSetting(env, 'config', config);
+      let home = await loadHome(env);
+      if (b.home_address !== undefined) {
+        const address = clean(b.home_address, 300);
+        if (address !== home.address || home.lat == null) {
+          const pt = address ? await geocode(address) : null;
+          home = { address, lat: pt ? pt.lat : null, lng: pt ? pt.lng : null };
+          await saveSetting(env, 'home', home);
+        }
+      }
+      return json({ config, home });
+    }
+  }
+
+  // ---- Route planning: the day's jobs with map points (looked up once per address).
+  if (res === 'route') {
+    if (m === 'GET') {
+      const date = url.searchParams.get('date');
+      if (!DATE_RE.test(date || '')) return json({ error: 'date required' }, 400);
+      const { results = [] } = await env.DB.prepare(
+        "SELECT * FROM bookings WHERE date = ? AND status != 'cancelled' ORDER BY route_pos, slot, start_time").bind(date).all();
+      const todo = results.filter((b) => b.address && b.address !== b.geo_addr).slice(0, 12);
+      await Promise.all(todo.map(async (b) => {
+        const pt = await geocode(b.address);
+        b.lat = pt ? pt.lat : null; b.lng = pt ? pt.lng : null; b.geo_addr = b.address;
+        await env.DB.prepare('UPDATE bookings SET lat = ?, lng = ?, geo_addr = ? WHERE id = ?').bind(b.lat, b.lng, b.address, b.id).run();
+      }));
+      const wx = (await forecast()).days[date] || null;
+      return json({ date, home: await loadHome(env), jobs: results.map(stripPrivate), wx });
+    }
+    if (m === 'POST') {
+      const b = await readJson(request);
+      if (!DATE_RE.test(b.date || '') || !Array.isArray(b.order)) return json({ error: 'date + order required' }, 400);
+      const ids = b.order.map(Number).filter(Number.isInteger).slice(0, 50);
+      await env.DB.batch(ids.map((bid, i) => env.DB.prepare('UPDATE bookings SET route_pos = ? WHERE id = ? AND date = ?').bind(i + 1, bid, b.date)));
+      return json({ ok: true });
+    }
+  }
+
+  // ---- Push notifications (owner's phone)
+  if (res === 'push') {
+    if (m === 'GET' && !idStr) {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs').first();
+      return json({ ready: pushReady(env), key: pushReady(env) ? vapidPublicKey(env) : null, devices: n.n });
+    }
+    if (m === 'POST' && parts[1] === 'subscribe') {
+      const s = validSubscription(await readJson(request));
+      if (!s) return json({ error: 'Bad subscription' }, 400);
+      await env.DB.prepare(`INSERT INTO push_subs (endpoint, p256dh, auth, created_at, label) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`)
+        .bind(s.endpoint, s.p256dh, s.auth, new Date().toISOString(), clean(request.headers.get('user-agent'), 120)).run();
+      return json({ ok: true });
+    }
+    if (m === 'POST' && parts[1] === 'unsubscribe') {
+      const b = await readJson(request);
+      await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(String(b.endpoint || '')).run();
+      return json({ ok: true });
+    }
+    if (m === 'POST' && parts[1] === 'test') {
+      const r = await notifyOwner(env, { title: 'SolarShield Dispatch', body: 'Notifications are on. You\'ll get new bookings here.', url: '/admin/', tag: 'test' });
+      return json(r);
     }
   }
 
@@ -355,7 +481,7 @@ function bookingFields(b, full) {
     out.name = clean(b.name, 120);
     if (!out.name) return { error: 'Customer name is required' };
   }
-  for (const [k, max] of [['phone', 40], ['address', 300], ['service', 80], ['vehicle', 300], ['price', 40], ['notes', 2000]]) {
+  for (const [k, max] of [['phone', 40], ['address', 300], ['service', 80], ['vehicle', 300], ['price', 40], ['notes', 2000], ['email', 160]]) {
     if (full || b[k] !== undefined) out[k] = clean(b[k], max);
   }
   return out;
@@ -428,9 +554,9 @@ function deny(url) {
 
 // ---------------------------------------------------------------- helpers
 
-function json(data, status = 200) {
+function json(data, status = 200, cache = 'no-store') {
   return new Response(JSON.stringify(data), {
-    status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache },
   });
 }
 function withHeaders(res, extra) {
@@ -445,7 +571,7 @@ function clean(v, max) {
   return String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 }
 function stripPrivate(row) {
-  const { ip_hash, ...rest } = row;
+  const { ip_hash, geo_addr, ...rest } = row;
   return rest;
 }
 function cookie(request, name) {

@@ -1,0 +1,126 @@
+// SolarShield instant quote math. ONE copy, used by the quote page (browser) and by the
+// Worker, which re-prices every booking itself, so a price typed into the page can't stick.
+// All prices are whole dollars, set by the owner in the admin SETUP tab.
+
+export const FILMS = { carbon: 'Carbon', ceramic: 'Ceramic' };
+export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business' };
+
+// Florida: front side windows must let in more than 28% of light; back windows more than
+// 15% on cars, more than 6% on SUVs, trucks and vans. We only offer legal shades.
+export function legalShades(shades, vehicle, which) {
+  const min = which === 'front' ? 28 : (vehicle && vehicle.class === 'car' ? 15 : 5);
+  return shades.filter((s) => s > min || (which !== 'front' && s >= min));
+}
+
+export function quote(cfg, a) {
+  if (!cfg || !a || typeof a !== 'object') return { error: 'Missing answers' };
+  if (a.kind === 'auto') return autoQuote(cfg.auto, a);
+  if (a.kind === 'home' || a.kind === 'biz') return glassQuote(cfg[a.kind], a);
+  return { error: 'Pick what we are tinting' };
+}
+
+function autoQuote(c, a) {
+  const v = c.vehicles.find((x) => x.id === a.vehicle);
+  if (!v) return { error: 'Pick your vehicle' };
+  const fronts = a.coverage === 'fronts';
+  const lines = [];
+  let minutes = 0;
+  if (fronts) {
+    lines.push({ desc: 'Front 2 windows', carbon: c.fronts_only.carbon, ceramic: c.fronts_only.ceramic });
+    minutes += c.fronts_only.minutes;
+  } else {
+    lines.push({ desc: v.name + ': all side + back windows', carbon: v.carbon, ceramic: v.ceramic });
+    minutes += v.minutes;
+  }
+  const picked = Array.isArray(a.addons) ? a.addons : [];
+  const addonNames = [];
+  for (const ad of c.addons) {
+    if (!picked.includes(ad.id)) continue;
+    lines.push({ desc: ad.name, carbon: ad.price, ceramic: ad.price });
+    minutes += ad.minutes;
+    addonNames.push(ad.name);
+  }
+
+  const front = Number(a.front_shade);
+  const back = Number(a.back_shade);
+  const frontOk = legalShades(c.shades, v, 'front');
+  const backOk = legalShades(c.shades, v, 'back');
+  if (a.front_shade != null && a.front_shade !== '' && !frontOk.includes(front)) return { error: 'Pick a front shade' };
+  if (!fronts && a.back_shade != null && a.back_shade !== '' && !backOk.includes(back)) return { error: 'Pick a back shade' };
+
+  const shadeText = [
+    frontOk.includes(front) ? 'fronts ' + front + '%' : '',
+    !fronts && backOk.includes(back) ? 'back ' + back + '%' : '',
+  ].filter(Boolean).join(' / ');
+  return finish(lines, minutes, false, (film) => [
+    (fronts ? v.name + ', front 2 windows' : v.name),
+    FILMS[film],
+    shadeText,
+    addonNames.length ? '+ ' + addonNames.join(', ') : '',
+  ].filter(Boolean).join(' · '), 'auto');
+}
+
+function glassQuote(c, a) {
+  const counts = a.counts && typeof a.counts === 'object' ? a.counts : {};
+  const lines = [];
+  let windows = 0, minutes = 0, carbon = 0, ceramic = 0;
+  const parts = [];
+  for (const s of c.sizes) {
+    const n = Math.max(0, Math.min(200, parseInt(counts[s.id], 10) || 0));
+    if (!n) continue;
+    windows += n;
+    carbon += n * s.carbon; ceramic += n * s.ceramic; minutes += n * s.minutes;
+    lines.push({ desc: n + ' × ' + s.name, carbon: n * s.carbon, ceramic: n * s.ceramic });
+    parts.push(n + ' ' + s.short);
+  }
+  if (!windows) return { error: 'Add at least one window' };
+
+  const stories = [1, 2, 3].includes(Number(a.stories)) ? Number(a.stories) : 1;
+  const storyPct = stories === 3 ? c.story3_pct : stories === 2 ? c.story2_pct : 0;
+  if (storyPct) {
+    lines.push({ desc: (stories === 3 ? '3+ stories' : '2 stories') + ' (+' + storyPct + '%)',
+      carbon: round(carbon * storyPct / 100), ceramic: round(ceramic * storyPct / 100) });
+    minutes = minutes * (1 + storyPct / 100);
+  }
+  if (a.removal) {
+    lines.push({ desc: 'Old film removal (' + windows + ' windows)', carbon: windows * c.removal, ceramic: windows * c.removal });
+    minutes += windows * 10;
+  }
+  if (a.after_hours && c.after_hours_pct) {
+    const sub = sum(lines);
+    lines.push({ desc: 'After-hours install (+' + c.after_hours_pct + '%)',
+      carbon: round(sub.carbon * c.after_hours_pct / 100), ceramic: round(sub.ceramic * c.after_hours_pct / 100) });
+  }
+  const sub = sum(lines);
+  for (const film of ['carbon', 'ceramic']) {
+    if (sub[film] < c.minimum) {
+      lines.push({ desc: 'Job minimum', carbon: film === 'carbon' ? c.minimum - sub.carbon : 0, ceramic: film === 'ceramic' ? c.minimum - sub.ceramic : 0 });
+    }
+  }
+  const place = a.kind === 'biz' ? 'Business' : 'Home';
+  return finish(lines, minutes, true, (film) => [
+    place + ': ' + windows + ' window' + (windows === 1 ? '' : 's') + ' (' + parts.join(', ') + ')',
+    FILMS[film],
+    stories > 1 ? (stories === 3 ? '3+ stories' : '2 stories') : '',
+    a.removal ? 'remove old film' : '',
+    a.after_hours ? 'after hours' : '',
+  ].filter(Boolean).join(' · '), a.kind);
+}
+
+function finish(lines, minutes, estimate, summary, kind) {
+  const t = sum(lines);
+  return {
+    kind,
+    lines,
+    carbon: t.carbon,
+    ceramic: t.ceramic,
+    minutes: Math.min(600, Math.max(30, Math.round(minutes / 15) * 15)),
+    estimate,
+    summary,
+  };
+}
+function sum(lines) {
+  return lines.reduce((t, l) => ({ carbon: t.carbon + l.carbon, ceramic: t.ceramic + l.ceramic }), { carbon: 0, ceramic: 0 });
+}
+function round(n) { return Math.round(n); }
+export function dollars(n) { return '$' + Math.round(n).toLocaleString('en-US'); }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Instant Price &amp; Booking | SolarShield Mobile Tinting</title>
+  <meta name="description" content="Get your window tint price in under a minute and book a time. Carbon or Ceramic, we come to you in Citrus, Hernando and Pasco County.">
+  <link rel="canonical" href="https://solarshieldmobiletinting.com/quote">
+  <meta property="og:title" content="Instant Tint Price | SolarShield Mobile Tinting">
+  <meta property="og:description" content="Price your tint in under a minute and pick a time. We come to you.">
+  <meta property="og:image" content="https://solarshieldmobiletinting.com/images/solar_shield_logo.png">
+  <meta name="theme-color" content="#0A0C10">
+  <link rel="icon" type="image/png" href="images/header_logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --y: #FFD000; --y2: #E5BC00; --ink: #0A0C10; --panel: #13161c; --line: #272b34; --text: #f1f2f5; --mute: #9097a6;
+      --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Inter', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font-family: var(--body); -webkit-font-smoothing: antialiased; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .app { height: 100dvh; display: grid; grid-template-rows: auto auto 1fr auto; max-width: 560px; margin: 0 auto;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 2px solid var(--y); }
+    header img { height: 30px; }
+    header a { color: var(--y); font-family: var(--display); font-weight: 800; font-style: italic; font-size: 18px; text-decoration: none; }
+    .meter { display: flex; gap: 4px; padding: 10px 16px 0; }
+    .meter i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+    .meter i.on { background: var(--y); }
+    main { overflow-y: auto; padding: 14px 16px 10px; min-height: 0; }
+    .kicker { font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .12em; color: var(--y); }
+    h1 { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 36px; line-height: .95; margin: 4px 0 14px; text-transform: uppercase; }
+    .sub { color: var(--mute); font-size: 14px; margin: -6px 0 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid.one { grid-template-columns: 1fr; }
+    .tile { background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; text-align: left; min-height: 64px; }
+    .tile b { display: block; font-family: var(--display); font-style: italic; font-weight: 800; font-size: 22px; line-height: 1.05; text-transform: uppercase; }
+    .tile span { display: block; color: var(--mute); font-size: 13px; margin-top: 3px; }
+    .tile.on { border-color: var(--y); background: #1a170a; }
+    .tile.on b { color: var(--y); }
+    .tile.big { min-height: 96px; display: flex; align-items: center; gap: 14px; }
+    .tile.big svg { flex: none; width: 54px; height: 54px; color: var(--y); }
+    .row-label { font-size: 12px; letter-spacing: .08em; color: var(--mute); text-transform: uppercase; margin: 16px 0 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px; }
+    .chip.on { border-color: var(--y); color: var(--y); background: #1a170a; }
+    .chip small { color: var(--mute); font-weight: 500; margin-left: 4px; }
+    .shades { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+    .shade { position: relative; height: 70px; border-radius: 10px; border: 1.5px solid var(--line); overflow: hidden;
+      background: linear-gradient(160deg, #9fd3ff, #fff3c4 60%, #ffd9a8); padding: 0; }
+    .shade::before { content: ''; position: absolute; inset: 0; background: rgba(8, 10, 14, var(--a)); }
+    .shade span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 20px; color: #fff; text-shadow: 0 1px 4px #000; }
+    .shade.on { border-color: var(--y); box-shadow: 0 0 0 2px var(--y); }
+    .note { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
+    .steppers { display: flex; flex-direction: column; gap: 8px; }
+    .stepper { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+    .stepper b { font-weight: 600; font-size: 15px; }
+    .stepper small { display: block; color: var(--mute); font-size: 12px; }
+    .ctl { display: flex; align-items: center; gap: 4px; }
+    .ctl button { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: #000; font-size: 24px; line-height: 1; }
+    .ctl output { width: 38px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 26px; }
+    .films { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .film { position: relative; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 14px 12px 12px; }
+    .film.on { border-color: var(--y); background: #1a170a; }
+    .film .name { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 26px; text-transform: uppercase; }
+    .film .amt { font-family: var(--display); font-weight: 900; font-size: 42px; line-height: 1; margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+    .film.on .amt { color: var(--y); }
+    .film ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--mute); line-height: 1.45; }
+    .film .tag { position: absolute; top: -10px; right: 10px; background: var(--y); color: #000; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 13px; padding: 1px 8px; border-radius: 4px; }
+    .est { font-size: 13px; color: var(--mute); margin: 10px 0 0; }
+    details.lines { margin-top: 12px; font-size: 13px; color: var(--mute); }
+    details.lines summary { cursor: pointer; padding: 6px 0; }
+    details.lines table { width: 100%; border-collapse: collapse; }
+    details.lines td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+    details.lines td:last-child { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+    .warranty { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text); }
+    .warranty svg { flex: none; color: var(--y); }
+    .days { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-padding: 0 16px; }
+    .day { flex: none; width: 72px; scroll-snap-align: start; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 4px; text-align: center; }
+    .day .dw { font-family: var(--display); font-weight: 800; font-size: 14px; color: var(--mute); letter-spacing: .06em; }
+    .day .dn { font-family: var(--display); font-weight: 900; font-size: 28px; line-height: 1; }
+    .day .wx { height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11.5px; color: var(--mute); }
+    .day .wx svg { width: 22px; height: 22px; }
+    .day .wx .rain { color: #7cc4ff; }
+    .day.on { border-color: var(--y); background: #1a170a; }
+    .day.on .dn { color: var(--y); }
+    .day:disabled { opacity: .35; cursor: default; }
+    .day .st { font-size: 11px; color: var(--mute); }
+    .wins { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .win { display: flex; justify-content: space-between; align-items: center; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; min-height: 54px; }
+    .win b { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 22px; text-transform: uppercase; }
+    .win span { color: var(--mute); font-size: 13px; }
+    .win.on { border-color: var(--y); background: #1a170a; }
+    .win.on b { color: var(--y); }
+    .win:disabled { opacity: .35; cursor: default; }
+    .wxline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); margin-top: 10px; }
+    .wxline.wet { color: #7cc4ff; }
+    .wxline svg { width: 20px; height: 20px; flex: none; }
+    .form { display: flex; flex-direction: column; gap: 10px; }
+    .form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mute); letter-spacing: .05em; text-transform: uppercase; }
+    .form input, .form textarea { font: inherit; font-size: 16px; color: var(--text); background: #000; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; text-transform: none; letter-spacing: 0; }
+    .form input:focus, .form textarea:focus { outline: 2px solid var(--y); outline-offset: -1px; }
+    .form textarea { min-height: 56px; resize: vertical; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .two label, .two input { min-width: 0; }
+    .recap { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--y); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 12px; }
+    .recap b { font-family: var(--display); font-weight: 900; font-size: 22px; font-style: italic; }
+    .fine { font-size: 11.5px; color: var(--mute); line-height: 1.4; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    footer { display: flex; gap: 10px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ink); }
+    .back { flex: none; width: 56px; border: 1.5px solid var(--line); background: transparent; border-radius: 12px; font-size: 22px; }
+    .next { flex: 1; border: 0; border-radius: 12px; background: var(--y); color: #000; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 24px; padding: 13px; text-transform: uppercase; }
+    .next:disabled { background: #3a3727; color: #7d7760; cursor: default; }
+    .err { color: #ff7a7f; font-size: 14px; margin-top: 10px; }
+    .banner { background: #1a170a; border: 1px dashed var(--y); color: var(--y); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }
+    .done { text-align: center; padding-top: 18px; }
+    .done .check { width: 76px; height: 76px; border-radius: 50%; background: var(--y); color: #000; display: grid; place-items: center; margin: 0 auto 12px; }
+    .done h1 { font-size: 40px; }
+    .cta { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+    .cta a { text-decoration: none; border-radius: 12px; padding: 13px 18px; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 20px; }
+    .cta .y { background: var(--y); color: #000; }
+    .cta .o { border: 1.5px solid var(--line); color: var(--text); }
+    .loading { color: var(--mute); padding: 40px 0; text-align: center; }
+    @media (min-height: 760px) { h1 { font-size: 40px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <a href="/" aria-label="SolarShield home"><img src="images/solar_shield_logo.png" alt="SolarShield Mobile Tinting"></a>
+      <a href="tel:+17275988468">(727) 598-TINT</a>
+    </header>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <main id="screen"><p class="loading">Loading prices…</p></main>
+    <footer id="bar">
+      <button type="button" class="back" id="back" aria-label="Back">&#8249;</button>
+      <button type="button" class="next" id="next" disabled>Next</button>
+    </footer>
+  </div>
+  <script type="module" src="js/quote.js"></script>
+</body>
+</html>
