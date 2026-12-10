@@ -473,3 +473,9 @@ button.day-head { background: transparent; border: 0; border-bottom: 2px solid v
   .pane-head h2 { font-size: 21px; }
   .board .seg button { font-size: 14px; padding: 7px 9px; }
 }
+.ag-free { width: 100%; display: flex; align-items: baseline; gap: 10px; background: #0f1115; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; text-align: left; }
+.ag-free .ag-date { font-size: 20px; color: var(--mute); }
+.ag-free.today { border-color: var(--yellow); }
+.ag-free.today .ag-date { color: var(--yellow); }
+.ag-free.past { opacity: .5; }
+.ag-plus { margin-left: auto; color: var(--mute); font-size: 15px; font-weight: 600; }

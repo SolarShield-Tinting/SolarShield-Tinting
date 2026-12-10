@@ -167,10 +167,17 @@
         .sort((a, b) => (order[a.slot] ?? 3) - (order[b.slot] ?? 3) || (a.start_time || '').localeCompare(b.start_time || ''));
       const wx = state.wx[day];
       const temp = wx ? (wx.hi ?? wx.lo) : null;
+      const wxTxt = temp != null ? `<span class="ag-wx ${wx.rain >= 50 ? 'wet' : ''}">${esc(temp)}°${wx.rain >= 20 ? ' · ' + esc(wx.rain) + '% rain' : ''}</span>` : '<span></span>';
+      if (!jobs.length) {
+        // Free day: one short row, tap to add a job.
+        html += `<button type="button" class="ag-free ${day === today ? 'today' : ''} ${day < today ? 'past' : ''}" data-add="${day}">
+          <span class="ag-date">${fmtDay(day, { weekday: 'short' }).toUpperCase()} ${Number(day.slice(8))}</span>${wxTxt}<span class="ag-plus">Free · + Add</span></button>`;
+        continue;
+      }
       html += `<section class="ag-day ${day === today ? 'today' : ''} ${day < today ? 'past' : ''}">
         <button type="button" class="ag-head" data-route="${day}">
           <span class="ag-date">${fmtDay(day, { weekday: 'short' }).toUpperCase()} ${Number(day.slice(8))}</span>
-          ${temp != null ? `<span class="ag-wx ${wx.rain >= 50 ? 'wet' : ''}">${esc(temp)}°${wx.rain >= 20 ? ' · ' + esc(wx.rain) + '% rain' : ''}</span>` : '<span></span>'}
+          ${wxTxt}
           ${jobs.length > 1 ? '<span class="ag-route">ROUTE ›</span>' : ''}
         </button>
         ${jobs.map((b) => `<button type="button" class="ag-job ${svcClass(b.service)} ${b.status}" data-booking="${b.id}">
@@ -178,7 +185,6 @@
             <span class="ag-main"><b>${esc(b.name)}</b><span>${esc([shortSvc(b.service), b.vehicle].filter(Boolean).join(' · '))}</span></span>
             ${b.status === 'pending' ? '<span class="ag-tag">NEEDS OK</span>' : b.status === 'done' ? '<span class="ag-tag done">DONE</span>' : ''}
           </button>`).join('')}
-        ${jobs.length ? '' : `<button type="button" class="ag-add" data-add="${day}">Open day · + add job</button>`}
       </section>`;
     }
     return html;
