@@ -179,6 +179,13 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    .reviews-track { scrollbar-width: none; }
+    .reviews-track::-webkit-scrollbar { display: none; }
+    #gallery-dots button { position: relative; }
+    #gallery-dots button::after { content: ""; position: absolute; inset: -14px -3px; }
+    @media (max-width: 639px) {
+      footer ul a { display: inline-block; padding: 7px 0; }
+    }
   </style>
 </head>
 <body class="bg-white text-gray-900 font-body antialiased selection:bg-brand-yellow selection:text-black">
@@ -251,7 +258,7 @@
   </header>
 
   <!-- ================= HERO SECTION (WHITE FADE INTO BLUE THEME) ================= -->
-  <section id="home" class="relative overflow-hidden bg-gradient-to-br from-[#05070d] via-[#0a1c46] to-[#0736F8] pt-8 pb-16 lg:py-20 text-white">
+  <section id="home" class="relative overflow-hidden bg-gradient-to-br from-[#05070d] via-[#0a1c46] to-[#0736F8] pt-8 pb-10 sm:pb-16 lg:py-20 text-white">
     <!-- Ambient Lighting Accents -->
     <div class="absolute inset-0 pointer-events-none opacity-40">
       <div class="absolute top-0 right-1/4 w-[500px] h-[500px] bg-brand-yellow/10 rounded-full blur-[140px]"></div>
@@ -264,16 +271,10 @@
         <!-- Left Hero Content -->
         <div class="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left space-y-6">
           
-          <!-- Official Clean Transparent Logo + film brand, centered on each other -->
-          <div class="w-full max-w-sm sm:max-w-md flex flex-col items-center">
+          <!-- Big logo: tablets and up only (on phones the header already shows it) -->
+          <div class="hidden sm:flex w-full max-w-sm sm:max-w-md flex-col items-center">
             <div class="relative w-full drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)]">
               <img src="images/solar_shield_logo.png" alt="SolarShield Mobile Tinting" class="w-full h-auto object-contain">
-            </div>
-
-            <!-- Film brand badge -->
-            <div class="mt-3 flex flex-col items-center">
-              <div class="font-racing font-black text-sm sm:text-base tracking-[0.3em] text-white/90 uppercase leading-none">Proudly Installing</div>
-              <img src="images/rogue_logo.png" alt="Rogue Window Films" width="900" height="206" class="mt-2 h-14 sm:h-16 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.3)]">
             </div>
           </div>
 
@@ -315,6 +316,16 @@
             </a>
           </div>
 
+          <!-- Google rating, jumps to the reviews -->
+          <a href="#reviews" class="inline-flex items-center gap-2.5 min-h-[44px] bg-white/10 hover:bg-white/15 border border-white/20 rounded-full pl-1.5 pr-4 py-1.5 transition-colors">
+            <span class="w-8 h-8 rounded-full bg-white grid place-items-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+            </span>
+            <span class="font-racing font-black text-xl leading-none"><!--RATING-->5.0<!--/RATING--></span>
+            <span class="text-brand-yellow leading-none tracking-wider" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            <span class="text-sm text-blue-100"><!--COUNT-->20<!--/COUNT--> Google reviews</span>
+          </a>
+
         </div>
 
         <!-- Right Hero Visual: Cadillac Escalade Luxury SUV Ceramic Window Tint -->
@@ -338,6 +349,72 @@
         </div>
 
       </div>
+    </div>
+  </section>
+
+  <!-- ================= GOOGLE REVIEWS (right under the hero so phone visitors see them) ================= -->
+  <section id="reviews" class="scroll-mt-20 py-10 sm:py-14 bg-[#06101e] text-white relative overflow-hidden">
+    <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-yellow/60 to-transparent"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+      <!-- Score + buttons -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-6">
+        <div>
+          <p class="font-racing font-bold text-brand-yellow text-sm tracking-[0.3em] uppercase">What customers say</p>
+          <div class="mt-2 flex items-center gap-4">
+            <span class="font-racing font-black text-6xl sm:text-7xl leading-none text-white"><!--RATING-->5.0<!--/RATING--></span>
+            <div>
+              <div class="text-brand-yellow text-2xl leading-none tracking-[0.15em]" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <div class="mt-2 flex items-center gap-1.5 text-sm text-blue-100"><svg class="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span><!--COUNT-->20<!--/COUNT--> Google reviews</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <a href="https://share.google/gn8Lawacs1sofF1wk" target="_blank" rel="noopener" class="flex-1 md:flex-none inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg border border-white/25 hover:border-white/50 font-racing font-bold text-base tracking-wide transition-colors">READ ALL ON GOOGLE</a>
+          <a href="https://g.page/r/CRXuQEIRATEkEBE/review" target="_blank" rel="noopener" class="flex-1 md:flex-none inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-black font-racing font-bold text-base tracking-wide transition-colors">LEAVE A REVIEW</a>
+        </div>
+      </div>
+
+      <!-- Real Google reviews, kept as plain HTML so search engines can read them. Swipe on phones, 3 across on desktop.
+           Refreshed daily from Google by .github/workflows/update-reviews.yml; edits between the markers get overwritten. -->
+      <!-- REVIEWS:START -->
+      <div class="reviews-track flex md:grid md:grid-cols-3 gap-4 md:gap-6 scroll-px-4 sm:scroll-px-6 md:scroll-px-0 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 pb-1">
+        <figure class="snap-start shrink-0 w-[85%] sm:w-[60%] md:w-auto flex flex-col rounded-2xl bg-[#0b1a33] border border-blue-900/70 overflow-hidden">
+          <div class="flex items-center justify-between px-5 pt-4">
+            <span class="text-brand-yellow text-lg tracking-[0.2em]" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            <svg class="w-8 h-8 text-brand-yellow/30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 17.8c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3zm9.7 0c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3z"/></svg>
+          </div>
+          <blockquote class="px-5 pt-3 text-zinc-100 text-[15px] sm:text-base leading-relaxed flex-1 line-clamp-6">I messaged for a quote and my windows were tinted just hours later! Talk about fast and great service! Andrew came to my work and was done in no time at all!</blockquote>
+          <figcaption class="mx-5 mt-4 mb-5 pt-4 border-t border-blue-900/60 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-brand-yellow text-black font-racing font-black text-lg grid place-items-center shrink-0" aria-hidden="true">T</span>
+            <span class="leading-tight"><span class="block font-racing font-bold text-white text-base tracking-wide">Tonya C.</span><span class="text-xs text-blue-200/70">Google review</span></span>
+          </figcaption>
+        </figure>
+        <figure class="snap-start shrink-0 w-[85%] sm:w-[60%] md:w-auto flex flex-col rounded-2xl bg-[#0b1a33] border border-blue-900/70 overflow-hidden">
+          <div class="flex items-center justify-between px-5 pt-4">
+            <span class="text-brand-yellow text-lg tracking-[0.2em]" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            <svg class="w-8 h-8 text-brand-yellow/30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 17.8c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3zm9.7 0c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3z"/></svg>
+          </div>
+          <blockquote class="px-5 pt-3 text-zinc-100 text-[15px] sm:text-base leading-relaxed flex-1 line-clamp-6">I have hesitated for a while because I don't like random people in my cars. Andrew and his team are pros - gave white glove service to my 2006 truck and brand new 2026 Acura. So glad I trusted them!</blockquote>
+          <figcaption class="mx-5 mt-4 mb-5 pt-4 border-t border-blue-900/60 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-brand-yellow text-black font-racing font-black text-lg grid place-items-center shrink-0" aria-hidden="true">T</span>
+            <span class="leading-tight"><span class="block font-racing font-bold text-white text-base tracking-wide">Todd R.</span><span class="text-xs text-blue-200/70">Google review</span></span>
+          </figcaption>
+        </figure>
+        <figure class="snap-start shrink-0 w-[85%] sm:w-[60%] md:w-auto flex flex-col rounded-2xl bg-[#0b1a33] border border-blue-900/70 overflow-hidden">
+          <div class="flex items-center justify-between px-5 pt-4">
+            <span class="text-brand-yellow text-lg tracking-[0.2em]" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            <svg class="w-8 h-8 text-brand-yellow/30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 17.8c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3zm9.7 0c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3z"/></svg>
+          </div>
+          <blockquote class="px-5 pt-3 text-zinc-100 text-[15px] sm:text-base leading-relaxed flex-1 line-clamp-6">I had SolarShield come out and do tinting on my company work truck. Andrew was great with communication and helpful with my selection. Came to my house and finished the work in no time!</blockquote>
+          <figcaption class="mx-5 mt-4 mb-5 pt-4 border-t border-blue-900/60 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-brand-yellow text-black font-racing font-black text-lg grid place-items-center shrink-0" aria-hidden="true">D</span>
+            <span class="leading-tight"><span class="block font-racing font-bold text-white text-base tracking-wide">DJ O.</span><span class="text-xs text-blue-200/70">Google review</span></span>
+          </figcaption>
+        </figure>
+      </div>
+      <!-- REVIEWS:END -->
+      <p class="md:hidden mt-3 font-racing text-sm tracking-widest text-blue-200/70 uppercase" aria-hidden="true">Swipe for more &rarr;</p>
     </div>
   </section>
 
@@ -537,7 +614,7 @@
         <!-- Service 3: Commercial (Modern Storefront Plaza HD) -->
         <div class="group relative rounded-2xl overflow-hidden shadow-xl bg-white border border-zinc-200 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl">
           <div class="relative h-64 sm:h-72 overflow-hidden bg-zinc-900">
-            <img src="images/service_comm_plaza.jpg" alt="Commercial Storefront Window Tinting" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+            <img src="images/job_commercial_storefront.jpg" alt="SolarShield installer applying window film to a restaurant storefront" width="500" height="320" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
             <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
             
             <div class="absolute top-4 left-4 bg-brand-yellow text-black font-racing font-black text-sm px-3 py-1 rounded shadow">
@@ -955,16 +1032,16 @@
             </div>
           </div>
 
-          <!-- Job 5: Commercial Storefront Plaza -->
-          <div class="gallery-card group relative rounded-xl overflow-hidden shadow-lg border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black shrink-0 snap-start w-[80vw] max-w-[320px] sm:max-w-none sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)]" data-category="res-comm" onclick="openLightbox('images/service_comm_plaza.jpg', 'Commercial Plaza - Commercial Window Film')">
+          <!-- Job 5: Restaurant storefront (real job) -->
+          <div class="gallery-card group relative rounded-xl overflow-hidden shadow-lg border-2 border-white/10 hover:border-brand-yellow transition-all duration-300 cursor-pointer bg-black shrink-0 snap-start w-[80vw] max-w-[320px] sm:max-w-none sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)]" data-category="res-comm" onclick="openLightbox('images/job_commercial_storefront.jpg', 'Restaurant Storefront - Commercial Window Film')">
             <div class="aspect-[4/3] overflow-hidden bg-zinc-900">
-              <img src="images/service_comm_plaza.jpg" alt="Commercial Storefront Window Tinting" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+              <img src="images/job_commercial_storefront.jpg" alt="SolarShield installer applying window film to a restaurant storefront" width="500" height="320" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
             </div>
             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
               <span class="bg-brand-yellow text-black font-racing font-bold text-xs uppercase px-3 py-1.5 rounded shadow">Enlarge Photo</span>
             </div>
             <div class="p-3 bg-black/90">
-              <div class="font-racing font-bold text-base text-white">COMMERCIAL PLAZA</div>
+              <div class="font-racing font-bold text-base text-white">RESTAURANT STOREFRONT</div>
               <div class="text-xs text-brand-yellow font-racing">Commercial Window Film</div>
             </div>
           </div>
@@ -1025,67 +1102,6 @@
         </div>
       </div>
 
-    </div>
-  </section>
-
-  <!-- ================= GOOGLE REVIEWS SECTION ================= -->
-  <section id="reviews" class="py-10 bg-[#071326] text-white border-t border-blue-900/40 relative">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-      <!-- Compact header: title left, rating badge + review button right -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-        <h2 class="font-racing font-black text-3xl sm:text-4xl text-white">
-          GOOGLE <span class="text-brand-yellow">REVIEWS</span>
-        </h2>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="https://share.google/gn8Lawacs1sofF1wk" target="_blank" rel="noopener" aria-label="Read our Google reviews" class="flex items-center gap-2 bg-white hover:bg-zinc-100 text-zinc-900 rounded-full pl-2 pr-4 py-1.5 shadow transition-colors">
-            <svg class="w-6 h-6 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
-              <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
-              <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
-            </svg>
-            <span class="font-racing font-black text-xl leading-none"><!--RATING-->5.0<!--/RATING--></span>
-            <span class="text-brand-yellow text-base leading-none" aria-hidden="true">★★★★★</span>
-            <span class="text-sm text-zinc-600">(<!--COUNT-->20<!--/COUNT-->)</span>
-          </a>
-          <a href="https://g.page/r/CRXuQEIRATEkEBE/review" target="_blank" rel="noopener" class="px-4 py-1.5 rounded-full font-racing text-base bg-brand-yellow hover:bg-brand-yellowHover text-black font-bold transition-all">
-            LEAVE A REVIEW
-          </a>
-        </div>
-      </div>
-
-      <!-- Real Google reviews, kept as plain HTML so search engines can read them.
-           Refreshed daily from Google by .github/workflows/update-reviews.yml; edits between the markers get overwritten. -->
-      <!-- REVIEWS:START -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-        <figure class="flex flex-col rounded-2xl bg-black/30 border border-blue-900/60 p-5 sm:p-6">
-          <div class="text-brand-yellow text-lg tracking-wide" aria-label="5 out of 5 stars">★★★★★</div>
-          <blockquote class="mt-3 text-zinc-200 text-sm sm:text-base leading-relaxed flex-1 line-clamp-6">&ldquo;I messaged for a quote and my windows were tinted just hours later! Talk about fast and great service! Andrew came to my work and was done in no time at all!&rdquo;</blockquote>
-          <figcaption class="mt-4 flex items-center gap-2 text-sm">
-            <span class="font-racing font-bold text-white tracking-wide">Tonya C.</span>
-            <span class="text-zinc-500">&bull; Google review</span>
-          </figcaption>
-        </figure>
-        <figure class="flex flex-col rounded-2xl bg-black/30 border border-blue-900/60 p-5 sm:p-6">
-          <div class="text-brand-yellow text-lg tracking-wide" aria-label="5 out of 5 stars">★★★★★</div>
-          <blockquote class="mt-3 text-zinc-200 text-sm sm:text-base leading-relaxed flex-1 line-clamp-6">&ldquo;I have hesitated for a while because I don't like random people in my cars. Andrew and his team are pros - gave white glove service to my 2006 truck and brand new 2026 Acura. So glad I trusted them!&rdquo;</blockquote>
-          <figcaption class="mt-4 flex items-center gap-2 text-sm">
-            <span class="font-racing font-bold text-white tracking-wide">Todd R.</span>
-            <span class="text-zinc-500">&bull; Google review</span>
-          </figcaption>
-        </figure>
-        <figure class="flex flex-col rounded-2xl bg-black/30 border border-blue-900/60 p-5 sm:p-6">
-          <div class="text-brand-yellow text-lg tracking-wide" aria-label="5 out of 5 stars">★★★★★</div>
-          <blockquote class="mt-3 text-zinc-200 text-sm sm:text-base leading-relaxed flex-1 line-clamp-6">&ldquo;I had SolarShield come out and do tinting on my company work truck. Andrew was great with communication and helpful with my selection. Came to my house and finished the work in no time!&rdquo;</blockquote>
-          <figcaption class="mt-4 flex items-center gap-2 text-sm">
-            <span class="font-racing font-bold text-white tracking-wide">DJ O.</span>
-            <span class="text-zinc-500">&bull; Google review</span>
-          </figcaption>
-        </figure>
-      </div>
-      <!-- REVIEWS:END -->
     </div>
   </section>
 
@@ -1409,10 +1425,6 @@
           </p>
           <div class="flex items-center gap-3 text-brand-yellow font-racing text-xs sm:text-sm font-bold">
             <span>FLORIDA LICENSED &bull; FULLY INSURED</span>
-          </div>
-          <div class="pt-2">
-            <div class="text-[11px] uppercase font-racing tracking-[0.2em] text-zinc-500 font-bold mb-1.5">Proudly Installing</div>
-            <img src="images/rogue_logo.png" alt="Rogue Window Films" width="900" height="206" loading="lazy" class="h-8 w-auto object-contain">
           </div>
         </div>
 

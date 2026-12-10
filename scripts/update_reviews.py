@@ -58,13 +58,18 @@ def short_name(full):
 def card(review):
     text = (review.get("originalText") or review.get("text") or {}).get("text", "").strip()
     text = html.escape(re.sub(r"\s+", " ", text), quote=False)
-    name = html.escape(short_name(review["authorAttribution"]["displayName"]), quote=False)
-    return f"""        <figure class="flex flex-col rounded-2xl bg-black/30 border border-blue-900/60 p-5 sm:p-6">
-          <div class="text-brand-yellow text-lg tracking-wide" aria-label="5 out of 5 stars">★★★★★</div>
-          <blockquote class="mt-3 text-zinc-200 text-sm sm:text-base leading-relaxed flex-1 line-clamp-6">&ldquo;{text}&rdquo;</blockquote>
-          <figcaption class="mt-4 flex items-center gap-2 text-sm">
-            <span class="font-racing font-bold text-white tracking-wide">{name}</span>
-            <span class="text-zinc-500">&bull; Google review</span>
+    name = short_name(review["authorAttribution"]["displayName"])
+    initial = html.escape(name[:1].upper() or "G", quote=False)
+    name = html.escape(name, quote=False)
+    return f"""        <figure class="snap-start shrink-0 w-[85%] sm:w-[60%] md:w-auto flex flex-col rounded-2xl bg-[#0b1a33] border border-blue-900/70 overflow-hidden">
+          <div class="flex items-center justify-between px-5 pt-4">
+            <span class="text-brand-yellow text-lg tracking-[0.2em]" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            <svg class="w-8 h-8 text-brand-yellow/30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 17.8c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3zm9.7 0c-2.1 0-3.7-1.7-3.7-4.1 0-3.4 2.4-6.5 6-7.9l.8 1.4c-2 1-3.3 2.6-3.6 4.3.3-.1.6-.2 1-.2 1.9 0 3.3 1.4 3.3 3.2 0 1.9-1.6 3.3-3.8 3.3z"/></svg>
+          </div>
+          <blockquote class="px-5 pt-3 text-zinc-100 text-[15px] sm:text-base leading-relaxed flex-1 line-clamp-6">{text}</blockquote>
+          <figcaption class="mx-5 mt-4 mb-5 pt-4 border-t border-blue-900/60 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-brand-yellow text-black font-racing font-black text-lg grid place-items-center shrink-0" aria-hidden="true">{initial}</span>
+            <span class="leading-tight"><span class="block font-racing font-bold text-white text-base tracking-wide">{name}</span><span class="text-xs text-blue-200/70">Google review</span></span>
           </figcaption>
         </figure>
 """
@@ -92,7 +97,7 @@ def main():
     good.sort(key=lambda r: r.get("publishTime", ""), reverse=True)
     if len(good) >= CARDS:
         grid = ('<!-- REVIEWS:START -->\n'
-                '      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">\n'
+                '      <div class="reviews-track flex md:grid md:grid-cols-3 gap-4 md:gap-6 scroll-px-4 sm:scroll-px-6 md:scroll-px-0 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 pb-1">\n'
                 + "".join(card(r) for r in good[:CARDS]) +
                 '      </div>\n'
                 '      <!-- REVIEWS:END -->')
