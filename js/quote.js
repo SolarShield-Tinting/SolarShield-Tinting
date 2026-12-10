@@ -1,6 +1,6 @@
 // SolarShield instant price + booking. One question per screen, phone first.
 // Prices come from the owner's SETUP; the server re-prices the booking on its own.
-import { quote, legalShades, dollars } from './pricing.js';
+import { quote, darkerThanLegal, dollars } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,8 +74,6 @@ const screens = {
       wire(root) {
         root.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => {
           S.vehicle = b.dataset.v;
-          const v = vehicle();
-          if (S.back_shade != null && !legalShades(S.cfg.auto.shades, v, 'back').includes(S.back_shade)) S.back_shade = null;
           S.days = null;
           go(1);
         });
@@ -107,15 +105,16 @@ const screens = {
 
   shade() {
     const v = vehicle();
-    const fronts = legalShades(S.cfg.auto.shades, v, 'front');
-    const backs = legalShades(S.cfg.auto.shades, v, 'back');
+    const all = S.cfg.auto.shades;
+    const dark = (S.front_shade != null && darkerThanLegal(v, 'front', S.front_shade))
+      || (S.coverage === 'full' && S.back_shade != null && darkerThanLegal(v, 'back', S.back_shade));
     const row = (list, key) => `<div class="shades">${list.map((s) => `<button type="button" class="shade ${S[key] === s ? 'on' : ''}" style="--a:${((100 - s) / 100 * .92).toFixed(2)}" data-k="${key}" data-s="${s}" aria-label="${s} percent"><span>${s}%</span></button>`).join('')}</div>`;
     return {
       html: `<div class="kicker">STEP 3 · SHADE</div><h1>How dark?</h1>
         <p class="sub">Lower % = darker. Not sure? Skip it and we'll help you pick on site.</p>
-        <div class="row-label">Front side windows</div>${row(fronts, 'front_shade')}
-        ${S.coverage === 'full' ? `<div class="row-label">Back windows</div>${row(backs, 'back_shade')}` : ''}
-        <p class="note">Only Florida-legal shades are shown for your ${esc(v ? v.name.toLowerCase() : 'vehicle')}. Medical exemption? Tell us in the notes.</p>`,
+        <div class="row-label">Front side windows</div>${row(all, 'front_shade')}
+        ${S.coverage === 'full' ? `<div class="row-label">Back windows</div>${row(all, 'back_shade')}` : ''}
+        ${dark ? `<p class="note warn">Heads up: that's darker than Florida law allows on ${S.front_shade != null && darkerThanLegal(v, 'front', S.front_shade) ? 'front side windows (28%+)' : `the back windows of a ${esc(v ? v.name.toLowerCase() : 'vehicle')}`}. We can still install it. Medical exemption? Tell us in the notes.</p>` : ''}`,
       ok: true,
       next: S.front_shade == null && S.back_shade == null ? 'Skip · help me pick' : 'Next',
       wire(root) {

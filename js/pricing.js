@@ -6,10 +6,11 @@ export const FILMS = { carbon: 'Carbon', ceramic: 'Ceramic' };
 export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business' };
 
 // Florida: front side windows must let in more than 28% of light; back windows more than
-// 15% on cars, more than 6% on SUVs, trucks and vans. We only offer legal shades.
-export function legalShades(shades, vehicle, which) {
+// 15% on cars, more than 6% on SUVs, trucks and vans. Every shade is offered on every window;
+// the quote page just shows a heads-up when a pick is darker than that.
+export function darkerThanLegal(vehicle, which, s) {
   const min = which === 'front' ? 28 : (vehicle && vehicle.class === 'car' ? 15 : 5);
-  return shades.filter((s) => s > min || (which !== 'front' && s >= min));
+  return which === 'front' ? s <= min : s < min;
 }
 
 export function quote(cfg, a) {
@@ -43,8 +44,8 @@ function autoQuote(c, a) {
 
   const front = Number(a.front_shade);
   const back = Number(a.back_shade);
-  const frontOk = legalShades(c.shades, v, 'front');
-  const backOk = legalShades(c.shades, v, 'back');
+  const frontOk = c.shades;
+  const backOk = c.shades;
   if (a.front_shade != null && a.front_shade !== '' && !frontOk.includes(front)) return { error: 'Pick a front shade' };
   if (!fronts && a.back_shade != null && a.back_shade !== '' && !backOk.includes(back)) return { error: 'Pick a back shade' };
 
