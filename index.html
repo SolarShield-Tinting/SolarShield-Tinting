@@ -186,6 +186,9 @@
     @media (max-width: 639px) {
       footer ul a { display: inline-block; padding: 7px 0; }
     }
+    /* iPhone Safari draws date fields wider than their box; keep them in line with the other fields */
+    input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 3rem; }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   </style>
 </head>
 <body class="bg-white text-gray-900 font-body antialiased selection:bg-brand-yellow selection:text-black">
