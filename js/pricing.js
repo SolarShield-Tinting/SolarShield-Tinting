@@ -8,10 +8,16 @@ export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business' };
 // Florida: front side windows must let in more than 28% of light; back windows more than
 // 15% on cars, more than 6% on SUVs, trucks and vans. Every shade is offered on every window;
 // the quote page just shows a heads-up when a pick is darker than that.
+// Windshield: Florida allows tint only above the AS-1 line, so a full windshield is kept light (70%).
 export function darkerThanLegal(vehicle, which, s) {
+  if (which === 'windshield') return s < 70;
+  if (which === 'strip' || which === 'sunroof') return false;
   const min = which === 'front' ? 28 : (vehicle && vehicle.class === 'car' ? 15 : 5);
   return which === 'front' ? s <= min : s < min;
 }
+
+// Add-ons that are film going on glass (and so get a shade). Removal is labor only.
+export const NO_SHADE = ['removal'];
 
 export function quote(cfg, a) {
   if (!cfg || !a || typeof a !== 'object') return { error: 'Missing answers' };
@@ -49,9 +55,19 @@ function autoQuote(c, a) {
   if (a.front_shade != null && a.front_shade !== '' && !frontOk.includes(front)) return { error: 'Pick a front shade' };
   if (!fronts && a.back_shade != null && a.back_shade !== '' && !backOk.includes(back)) return { error: 'Pick a back shade' };
 
+  const extra = a.addon_shades && typeof a.addon_shades === 'object' ? a.addon_shades : {};
+  const addonShade = [];
+  for (const ad of c.addons) {
+    const raw = extra[ad.id];
+    if (raw == null || raw === '' || !picked.includes(ad.id) || NO_SHADE.includes(ad.id)) continue;
+    if (!c.shades.includes(Number(raw))) return { error: 'Pick a shade for the ' + ad.name.toLowerCase() };
+    addonShade.push(ad.name.toLowerCase() + ' ' + Number(raw) + '%');
+  }
+
   const shadeText = [
     frontOk.includes(front) ? 'fronts ' + front + '%' : '',
     !fronts && backOk.includes(back) ? 'back ' + back + '%' : '',
+    ...addonShade,
   ].filter(Boolean).join(' / ');
   return finish(lines, minutes, false, (film) => [
     (fronts ? v.name + ', 2 front doors' : v.name),

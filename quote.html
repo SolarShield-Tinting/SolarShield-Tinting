@@ -48,11 +48,11 @@
     .chip { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px; }
     .chip.on { border-color: var(--y); color: var(--y); background: #1a170a; }
     .chip small { color: var(--mute); font-weight: 500; margin-left: 4px; }
-    .shades { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
-    .shade { position: relative; height: 70px; border-radius: 10px; border: 1.5px solid var(--line); overflow: hidden;
+    .shades { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; }
+    .shade { position: relative; height: 52px; border-radius: 9px; border: 1.5px solid var(--line); overflow: hidden;
       background: linear-gradient(160deg, #9fd3ff, #fff3c4 60%, #ffd9a8); padding: 0; }
     .shade::before { content: ''; position: absolute; inset: 0; background: rgba(8, 10, 14, var(--a)); }
-    .shade span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 20px; color: #fff; text-shadow: 0 1px 4px #000; }
+    .shade span { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 16px; color: #fff; text-shadow: 0 1px 4px #000; }
     .shade.on { border-color: var(--y); box-shadow: 0 0 0 2px var(--y); }
     .note { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
     .note.warn { color: var(--text); border-left: 3px solid var(--y); padding: 6px 10px; background: rgba(255, 200, 0, .08); border-radius: 4px; }

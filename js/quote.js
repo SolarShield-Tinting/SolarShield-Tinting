@@ -1,6 +1,6 @@
 // SolarShield instant price + booking. One question per screen, phone first.
 // Prices come from the owner's SETUP; the server re-prices the booking on its own.
-import { quote, darkerThanLegal, dollars } from './pricing.js';
+import { quote, darkerThanLegal, NO_SHADE, dollars } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8,7 +8,7 @@ const preview = new URLSearchParams(location.search).has('preview');
 
 const S = {
   cfg: null, step: 'kind',
-  kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null,
+  kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {},
   counts: {}, stories: 1, removal: false, after_hours: false,
   film: 'ceramic', days: null, daysFor: 0, date: null, slot: null,
   contact: { name: '', phone: '', address: '', email: '', notes: '' },
@@ -39,7 +39,7 @@ const WX = {
 
 function answers() {
   if (S.kind === 'auto') {
-    return { kind: 'auto', vehicle: S.vehicle, coverage: S.coverage, addons: S.addons, front_shade: S.front_shade, back_shade: S.back_shade };
+    return { kind: 'auto', vehicle: S.vehicle, coverage: S.coverage, addons: S.addons, front_shade: S.front_shade, back_shade: S.back_shade, addon_shades: S.addon_shades };
   }
   return { kind: S.kind, counts: S.counts, stories: S.stories, removal: S.removal, after_hours: S.after_hours };
 }
@@ -106,21 +106,34 @@ const screens = {
   shade() {
     const v = vehicle();
     const all = S.cfg.auto.shades;
-    const dark = (S.front_shade != null && darkerThanLegal(v, 'front', S.front_shade))
-      || (S.coverage === 'full' && S.back_shade != null && darkerThanLegal(v, 'back', S.back_shade));
-    const row = (list, key) => `<div class="shades">${list.map((s) => `<button type="button" class="shade ${S[key] === s ? 'on' : ''}" style="--a:${((100 - s) / 100 * .92).toFixed(2)}" data-k="${key}" data-s="${s}" aria-label="${s} percent"><span>${s}%</span></button>`).join('')}</div>`;
+    const full = S.coverage === 'full';
+    // One row per thing being tinted: the windows picked on the last step, then each film add-on.
+    const rows = [
+      { k: 'front', label: full ? 'Front side windows' : '2 front doors', name: 'front side windows (Florida wants over 28%)' },
+      ...(full ? [{ k: 'back', label: 'Back windows', name: `back windows of a ${v ? v.name.toLowerCase() : 'vehicle'}` }] : []),
+      ...S.cfg.auto.addons.filter((a) => S.addons.includes(a.id) && !NO_SHADE.includes(a.id))
+        .map((a) => ({ k: a.id, label: a.name, name: a.id === 'windshield' ? 'full windshield (Florida only allows tint on the top strip; most go 70%)' : a.name.toLowerCase(), addon: true })),
+    ];
+    const get = (r) => r.addon ? S.addon_shades[r.k] ?? null : S[r.k + '_shade'];
+    const set = (k, val) => {
+      const r = rows.find((x) => x.k === k);
+      if (r.addon) { if (val == null) delete S.addon_shades[k]; else S.addon_shades[k] = val; } else S[k + '_shade'] = val;
+    };
+    const row = (r) => `<div class="row-label">${esc(r.label)}</div><div class="shades">${all.map((s) => `<button type="button" class="shade ${get(r) === s ? 'on' : ''}" style="--a:${((100 - s) / 100 * .92).toFixed(2)}" data-k="${esc(r.k)}" data-s="${s}" aria-label="${esc(r.label)} ${s} percent"><span>${s}%</span></button>`).join('')}</div>`;
+    const dark = rows.filter((r) => get(r) != null && darkerThanLegal(v, r.k, get(r))).map((r) => r.name);
+    const any = rows.some((r) => get(r) != null);
     return {
       html: `<div class="kicker">STEP 3 · SHADE</div><h1>How dark?</h1>
         <p class="sub">Lower % = darker. Not sure? Skip it and we'll help you pick on site.</p>
-        <div class="row-label">Front side windows</div>${row(all, 'front_shade')}
-        ${S.coverage === 'full' ? `<div class="row-label">Back windows</div>${row(all, 'back_shade')}` : ''}
-        ${dark ? `<p class="note warn">Heads up: that's darker than Florida law allows on ${S.front_shade != null && darkerThanLegal(v, 'front', S.front_shade) ? 'front side windows (28%+)' : `the back windows of a ${esc(v ? v.name.toLowerCase() : 'vehicle')}`}. We can still install it. Medical exemption? Tell us in the notes.</p>` : ''}`,
+        ${rows.map(row).join('')}
+        ${dark.length ? `<p class="note warn">Heads up: darker than Florida law allows on the ${esc(dark.join(', and the '))}. We can still install it. Medical exemption? Tell us in the notes.</p>` : ''}`,
       ok: true,
-      next: S.front_shade == null && S.back_shade == null ? 'Skip · help me pick' : 'Next',
+      next: any ? 'Next' : 'Skip · help me pick',
       wire(root) {
         root.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => {
           const k = b.dataset.k, s = Number(b.dataset.s);
-          S[k] = S[k] === s ? null : s; render();
+          const r = rows.find((x) => x.k === k);
+          set(k, get(r) === s ? null : s); render();
         });
       },
     };
