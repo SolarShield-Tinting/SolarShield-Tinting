@@ -73,7 +73,7 @@ const screens = {
   vehicle() {
     return {
       html: `<div class="kicker">STEP 1 · VEHICLE</div><h1>What do you drive?</h1>
-        <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name)}</b><span>from ${dollars(v.carbon)}</span></button>`).join('')}</div>`,
+        <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name)}</b></button>`).join('')}</div>`,
       ok: !!S.vehicle,
       wire(root) {
         root.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => {
@@ -94,7 +94,7 @@ const screens = {
           <button type="button" class="tile ${S.coverage === 'fronts' ? 'on' : ''}" data-c="fronts"><b>2 front doors only</b><span>Match the factory-dark back windows</span></button>
         </div>
         <div class="row-label">Add anything?</div>
-        <div class="chips">${c.addons.map((a) => `<button type="button" class="chip ${S.addons.includes(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" aria-pressed="${S.addons.includes(a.id)}">${S.addons.includes(a.id) ? '✓ ' : '+ '}${esc(a.name)}<small>${a.carbon === a.ceramic ? dollars(a.carbon) : 'from ' + dollars(a.carbon)}</small></button>`).join('')}</div>`,
+        <div class="chips">${c.addons.map((a) => `<button type="button" class="chip ${S.addons.includes(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" aria-pressed="${S.addons.includes(a.id)}">${S.addons.includes(a.id) ? '✓ ' : '+ '}${esc(a.name)}</button>`).join('')}</div>`,
       ok: true,
       wire(root) {
         root.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { S.coverage = b.dataset.c; S.days = null; render(); });
@@ -149,7 +149,7 @@ const screens = {
     return {
       html: `<div class="kicker">STEP 1 · WINDOWS</div><h1>How many windows?</h1>
         <p class="sub">A rough count is fine. We measure on site.</p>
-        <div class="steppers">${c.sizes.map((s) => `<div class="stepper"><div><b>${esc(s.name)}</b><small>from ${dollars(s.carbon)} each</small></div>
+        <div class="steppers">${c.sizes.map((s) => `<div class="stepper"><div><b>${esc(s.name)}</b></div>
           <div class="ctl"><button type="button" data-d="-1" data-id="${esc(s.id)}" aria-label="Fewer">−</button><output>${S.counts[s.id] || 0}</output><button type="button" data-d="1" data-id="${esc(s.id)}" aria-label="More">+</button></div></div>`).join('')}</div>`,
       ok: total > 0,
       wire(root) {
