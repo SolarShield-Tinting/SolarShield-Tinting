@@ -9,8 +9,8 @@
   ],
   "vars": {
     // Cloudflare Access (Zero Trust) app protecting /admin. Empty = admin stays closed.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "withered-rice-7e3c.cloudflareaccess.com",
+    "ACCESS_AUD": "df3305ab076baee68508813cd80421337771680de7f76b440cbf147663c91302",
     // Optional: comma-separated emails allowed in, on top of the Access policy.
     "ADMIN_EMAILS": ""
   },

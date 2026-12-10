@@ -23,6 +23,11 @@ export default {
       if (url.pathname === '/api/quote') return await handleQuote(request, env);
 
       if (ADMIN_PATHS.test(url.pathname)) {
+        // The Access login only covers the bare domain, so send www admin pages there.
+        if (url.hostname.startsWith('www.') && request.method === 'GET' && url.pathname.startsWith('/admin')) {
+          url.hostname = url.hostname.slice(4);
+          return Response.redirect(url.toString(), 301);
+        }
         const who = await adminIdentity(request, env, url);
         if (!who) return deny(url);
         if (url.pathname.startsWith('/api/admin/')) return await handleAdminApi(request, env, url, who);
