@@ -3,7 +3,8 @@
 
 export const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-// Example prices only. Online booking stays OFF until the owner sets real ones and turns it on.
+// Owner's prices (sent 2026-12-09). Strip / sunroof / removal are placeholders until he sets them.
+// Online booking stays OFF until he turns it on in SETUP.
 export const DEFAULTS = {
   online: { enabled: false, auto_confirm: false, days_ahead: 21, lead_hours: 18 },
   hours: {
@@ -18,19 +19,18 @@ export const DEFAULTS = {
   days_off: [],
   auto: {
     vehicles: [
-      { id: 'coupe', class: 'car', name: 'Coupe / 2-door', carbon: 199, ceramic: 299, minutes: 90 },
-      { id: 'sedan', class: 'car', name: 'Sedan / 4-door', carbon: 229, ceramic: 349, minutes: 120 },
-      { id: 'suv', class: 'mpv', name: 'SUV / Crossover', carbon: 269, ceramic: 399, minutes: 150 },
-      { id: 'truck', class: 'mpv', name: 'Truck: regular / ext cab', carbon: 199, ceramic: 299, minutes: 90 },
-      { id: 'crew', class: 'mpv', name: 'Truck: crew cab', carbon: 249, ceramic: 369, minutes: 120 },
-      { id: 'van', class: 'mpv', name: 'Van / Minivan', carbon: 299, ceramic: 449, minutes: 180 },
+      { id: 'truck', class: 'mpv', name: 'Single Cab (Truck)', carbon: 185, ceramic: 285, minutes: 90 },
+      { id: 'sedan', class: 'car', name: 'Sedan', carbon: 225, ceramic: 325, minutes: 120 },
+      { id: 'crew', class: 'mpv', name: '4-Door Truck', carbon: 235, ceramic: 355, minutes: 120 },
+      { id: 'suv', class: 'mpv', name: 'Wagon / Small SUV', carbon: 275, ceramic: 375, minutes: 150 },
+      { id: 'van', class: 'mpv', name: 'Large SUV / Minivan', carbon: 325, ceramic: 465, minutes: 180 },
     ],
-    fronts_only: { carbon: 99, ceramic: 149, minutes: 45 },
+    fronts_only: { carbon: 125, ceramic: 185, minutes: 45 },
     addons: [
-      { id: 'strip', name: 'Windshield strip (visor)', price: 40, minutes: 15 },
-      { id: 'windshield', name: 'Full windshield (clear ceramic)', price: 150, minutes: 45 },
-      { id: 'sunroof', name: 'Sunroof', price: 50, minutes: 20 },
-      { id: 'removal', name: 'Old tint removal', price: 75, minutes: 45 },
+      { id: 'windshield', name: 'Windshield', carbon: 125, ceramic: 185, minutes: 45 },
+      { id: 'strip', name: 'Windshield strip (visor)', carbon: 40, ceramic: 40, minutes: 15 },
+      { id: 'sunroof', name: 'Sunroof', carbon: 50, ceramic: 50, minutes: 20 },
+      { id: 'removal', name: 'Old tint removal', carbon: 75, ceramic: 75, minutes: 45 },
     ],
     shades: [5, 15, 20, 35, 50, 70],
   },
@@ -102,7 +102,8 @@ export function sanitize(input) {
   out.auto.fronts_only = { carbon: price(fo.carbon, D.auto.fronts_only.carbon), ceramic: price(fo.ceramic, D.auto.fronts_only.ceramic), minutes: mins(fo.minutes, D.auto.fronts_only.minutes) };
   out.auto.addons = D.auto.addons.map((da) => {
     const v = (Array.isArray(a.addons) ? a.addons : []).find((x) => x && x.id === da.id) || {};
-    return { id: da.id, name: text(v.name, da.name, 40), price: price(v.price, da.price), minutes: mins(v.minutes, da.minutes) };
+    const carbon = price(v.carbon ?? v.price, da.carbon);
+    return { id: da.id, name: text(v.name, da.name, 40), carbon, ceramic: price(v.ceramic ?? v.price, da.ceramic), minutes: mins(v.minutes, da.minutes) };
   });
   const shades = (Array.isArray(a.shades) ? a.shades : D.auto.shades).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 90);
   out.auto.shades = [...new Set(shades.length ? shades : D.auto.shades)].sort((x, y) => x - y);

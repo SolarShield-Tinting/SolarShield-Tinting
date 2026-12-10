@@ -26,7 +26,7 @@ function autoQuote(c, a) {
   const lines = [];
   let minutes = 0;
   if (fronts) {
-    lines.push({ desc: 'Front 2 windows', carbon: c.fronts_only.carbon, ceramic: c.fronts_only.ceramic });
+    lines.push({ desc: '2 front doors', carbon: c.fronts_only.carbon, ceramic: c.fronts_only.ceramic });
     minutes += c.fronts_only.minutes;
   } else {
     lines.push({ desc: v.name + ': all side + back windows', carbon: v.carbon, ceramic: v.ceramic });
@@ -36,7 +36,7 @@ function autoQuote(c, a) {
   const addonNames = [];
   for (const ad of c.addons) {
     if (!picked.includes(ad.id)) continue;
-    lines.push({ desc: ad.name, carbon: ad.price, ceramic: ad.price });
+    lines.push({ desc: ad.name, carbon: ad.carbon, ceramic: ad.ceramic });
     minutes += ad.minutes;
     addonNames.push(ad.name);
   }
@@ -53,7 +53,7 @@ function autoQuote(c, a) {
     !fronts && backOk.includes(back) ? 'back ' + back + '%' : '',
   ].filter(Boolean).join(' / ');
   return finish(lines, minutes, false, (film) => [
-    (fronts ? v.name + ', front 2 windows' : v.name),
+    (fronts ? v.name + ', 2 front doors' : v.name),
     FILMS[film],
     shadeText,
     addonNames.length ? '+ ' + addonNames.join(', ') : '',

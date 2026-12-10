@@ -82,11 +82,11 @@
     const autoBody = `
       <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
         ${a.vehicles.map((v, i) => `<div class="s-tr">${name(`auto.vehicles.${i}.name`, v.name)}${money(`auto.vehicles.${i}.carbon`, v.carbon)}${money(`auto.vehicles.${i}.ceramic`, v.ceramic)}${hours(`auto.vehicles.${i}.minutes`, v.minutes)}</div>`).join('')}
-        <div class="s-tr"><span class="s-fixed">Front 2 windows only</span>${money('auto.fronts_only.carbon', a.fronts_only.carbon)}${money('auto.fronts_only.ceramic', a.fronts_only.ceramic)}${hours('auto.fronts_only.minutes', a.fronts_only.minutes)}</div>
+        <div class="s-tr"><span class="s-fixed">2 front doors only</span>${money('auto.fronts_only.carbon', a.fronts_only.carbon)}${money('auto.fronts_only.ceramic', a.fronts_only.ceramic)}${hours('auto.fronts_only.minutes', a.fronts_only.minutes)}</div>
       </div>
-      <div class="s-label">Add-ons (same price either film)</div>
-      <div class="s-table addons"><div class="s-th"><span></span><span>Price</span><span>Hours</span></div>
-        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${money(`auto.addons.${i}.price`, x.price)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
+      <div class="s-label">Add-ons</div>
+      <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
+        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${money(`auto.addons.${i}.carbon`, x.carbon)}${money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
       </div>
       <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
       <p class="s-hint">The page only shows Florida-legal shades for each vehicle (fronts lighter than 28%).</p>`;

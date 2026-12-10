@@ -69,7 +69,7 @@ const screens = {
   vehicle() {
     return {
       html: `<div class="kicker">STEP 1 · VEHICLE</div><h1>What do you drive?</h1>
-        <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name.split(/[:/]/)[0].trim())}</b><span>${esc(v.name.includes(':') || v.name.includes('/') ? v.name.split(/[:/]/).slice(1).join('/').trim() : '')}</span></button>`).join('')}</div>`,
+        <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name)}</b><span>from ${dollars(v.carbon)}</span></button>`).join('')}</div>`,
       ok: !!S.vehicle,
       wire(root) {
         root.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => {
@@ -89,10 +89,10 @@ const screens = {
       html: `<div class="kicker">STEP 2 · WINDOWS</div><h1>Which windows?</h1>
         <div class="grid one">
           <button type="button" class="tile ${S.coverage === 'full' ? 'on' : ''}" data-c="full"><b>All sides + back</b><span>Most popular · every window behind the windshield</span></button>
-          <button type="button" class="tile ${S.coverage === 'fronts' ? 'on' : ''}" data-c="fronts"><b>Front 2 only</b><span>Match the factory-dark back windows</span></button>
+          <button type="button" class="tile ${S.coverage === 'fronts' ? 'on' : ''}" data-c="fronts"><b>2 front doors only</b><span>Match the factory-dark back windows</span></button>
         </div>
         <div class="row-label">Add anything?</div>
-        <div class="chips">${c.addons.map((a) => `<button type="button" class="chip ${S.addons.includes(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" aria-pressed="${S.addons.includes(a.id)}">${S.addons.includes(a.id) ? '✓ ' : '+ '}${esc(a.name)}<small>${dollars(a.price)}</small></button>`).join('')}</div>`,
+        <div class="chips">${c.addons.map((a) => `<button type="button" class="chip ${S.addons.includes(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" aria-pressed="${S.addons.includes(a.id)}">${S.addons.includes(a.id) ? '✓ ' : '+ '}${esc(a.name)}<small>${a.carbon === a.ceramic ? dollars(a.carbon) : 'from ' + dollars(a.carbon)}</small></button>`).join('')}</div>`,
       ok: true,
       wire(root) {
         root.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { S.coverage = b.dataset.c; S.days = null; render(); });
