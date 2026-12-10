@@ -89,7 +89,7 @@
         ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${money(`auto.addons.${i}.carbon`, x.carbon)}${money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
       </div>
       <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
-      <p class="s-hint">The page only shows Florida-legal shades for each vehicle (fronts lighter than 28%).</p>`;
+      <p class="s-hint">Every shade shows on every window. Customers get a heads-up when a pick is darker than Florida allows (fronts must be over 28%).</p>`;
 
     const glass = (k) => {
       const g = c[k];

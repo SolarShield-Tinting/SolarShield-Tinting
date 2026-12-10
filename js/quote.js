@@ -10,17 +10,21 @@ const S = {
   cfg: null, step: 'kind',
   kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {},
   counts: {}, stories: 1, removal: false, after_hours: false,
-  film: 'ceramic', days: null, daysFor: 0, date: null, slot: null,
+  film: null, days: null, daysFor: 0, date: null, slot: null,
   contact: { name: '', phone: '', address: '', email: '', notes: '' },
   sending: false, result: null, error: '',
 };
 
 const FLOWS = {
-  auto: ['kind', 'vehicle', 'windows', 'shade', 'price', 'day', 'contact', 'done'],
-  home: ['kind', 'glass', 'details', 'price', 'day', 'contact', 'done'],
-  biz: ['kind', 'glass', 'details', 'price', 'day', 'contact', 'done'],
+  auto: ['kind', 'vehicle', 'windows', 'shade', 'film', 'price', 'day', 'contact', 'done'],
+  home: ['kind', 'glass', 'details', 'film', 'price', 'day', 'contact', 'done'],
+  biz: ['kind', 'glass', 'details', 'film', 'price', 'day', 'contact', 'done'],
 };
 const flow = () => FLOWS[S.kind] || FLOWS.auto;
+const PERKS = {
+  carbon: ['Blocks heat + glare', "Won't fade purple", 'No phone/GPS interference'],
+  ceramic: ['Our best heat rejection', 'Up to 98% infrared blocked', 'Clearest view day + night'],
+};
 
 const ICON = {
   car: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 40v-8l6-2 8-10h22l10 10 6 2v8z"/><circle cx="18" cy="42" r="5" fill="#0A0C10"/><circle cx="46" cy="42" r="5" fill="#0A0C10"/><path d="M22 22l-5 8h30l-7-8z"/></svg>',
@@ -176,15 +180,27 @@ const screens = {
     };
   },
 
+  film() {
+    return {
+      html: `<div class="kicker">FILM</div><h1>Carbon or Ceramic?</h1>
+        <p class="sub">Both look great and never turn purple. Ceramic blocks the most heat.</p>
+        <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
+          ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
+          <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
+          <ul>${PERKS[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>`,
+      ok: !!S.film,
+      wire(root) {
+        root.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { S.film = b.dataset.f; go(1); });
+      },
+    };
+  },
+
   price() {
     const q = priced();
     if (q.error) return { html: `<p class="err">${esc(q.error)}</p>`, ok: false };
-    const perks = {
-      carbon: ['Blocks heat + glare', 'Won\'t fade purple', 'No phone/GPS interference'],
-      ceramic: ['Our best heat rejection', 'Up to 98% infrared blocked', 'Clearest view day + night'],
-    };
+    const perks = PERKS;
     return {
-      html: `<div class="kicker">YOUR PRICE</div><h1>${q.estimate ? 'Your estimate' : 'Pick your film'}</h1>
+      html: `<div class="kicker">YOUR PRICE</div><h1>${q.estimate ? 'Your estimate' : 'Your price'}</h1>
         <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
           ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
           <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
@@ -286,12 +302,21 @@ const screens = {
         <div class="kicker">${confirmed ? 'YOU\'RE BOOKED' : 'REQUEST SENT'}</div>
         <h1>${confirmed ? 'See you soon!' : 'Got it!'}</h1>
         <p class="sub" style="margin:0 0 14px">${confirmed ? 'We\'ll text you the day before with a closer arrival time.' : 'We\'ll text you shortly to confirm your time.'}</p>
-        <div class="recap" style="text-align:left"><b>${esc(r.price)}</b><br>${esc(r.when)}<br>${esc(r.summary)}</div>
+        <div class="recap" style="text-align:left"><b>${esc(r.price)}</b> · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(r.when)}<br>${esc(r.summary)}</div>
+        ${recapLines()}
         <div class="cta"><a class="y" href="sms:7275988468">Text us</a><a class="o" href="/">Back to site</a></div></div>`,
       ok: false, hideBar: true,
     };
   },
 };
+
+// The price breakdown on the "Got it" screen, from the same math the server used.
+function recapLines() {
+  const q = priced();
+  if (q.error) return '';
+  return `<table class="recap-lines">${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${dollars(l[S.film])}</td></tr>`).join('')}
+    <tr class="tot"><td>Total${q.estimate ? ' (estimate)' : ''}</td><td>${dollars(q[S.film])}</td></tr></table>`;
+}
 
 function hours(min) { const h = min / 60; return (Number.isInteger(h) ? h : h.toFixed(1)) + ' hour' + (h === 1 ? '' : 's'); }
 function dayName(s) { return new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' }); }

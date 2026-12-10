@@ -32,7 +32,7 @@ export const DEFAULTS = {
       { id: 'sunroof', name: 'Sunroof', carbon: 50, ceramic: 50, minutes: 20 },
       { id: 'removal', name: 'Old tint removal', carbon: 75, ceramic: 75, minutes: 45 },
     ],
-    shades: [5, 15, 20, 35, 50, 70],
+    shades: [5, 15, 30, 50, 70],
   },
   home: {
     sizes: [

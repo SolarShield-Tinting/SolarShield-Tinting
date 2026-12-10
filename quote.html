@@ -54,6 +54,10 @@
     .shade::before { content: ''; position: absolute; inset: 0; background: rgba(8, 10, 14, var(--a)); }
     .shade span { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 16px; color: #fff; text-shadow: 0 1px 4px #000; }
     .shade.on { border-color: var(--y); box-shadow: 0 0 0 2px var(--y); }
+    .recap-lines { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 14px; text-align: left; }
+    .recap-lines td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .recap-lines td:last-child { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 10px; }
+    .recap-lines .tot td { border-bottom: 0; color: var(--y); font-size: 16px; }
     .note { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
     .note.warn { color: var(--text); border-left: 3px solid var(--y); padding: 6px 10px; background: rgba(255, 200, 0, .08); border-radius: 4px; }
     .steppers { display: flex; flex-direction: column; gap: 8px; }

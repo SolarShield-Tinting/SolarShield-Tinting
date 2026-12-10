@@ -49,7 +49,20 @@
     fetch('/api/book/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
       if (!cfg || !cfg.online || !cfg.online.enabled) return;
       links.forEach(function (a) { a.href = '/quote'; });
-      banners.forEach(function (b) { b.style.display = 'flex'; });
+      banners.forEach(function (b) {
+        b.style.display = 'flex';
+        // The old request form steps aside: the instant quote is the way in. A small link keeps
+        // it reachable for fleets and questions the quote page doesn't cover.
+        const form = b.parentNode && b.parentNode.querySelector('#quote-form');
+        if (!form) return;
+        form.style.display = 'none';
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.textContent = 'Fleet or something else? Send us a message instead';
+        more.style.cssText = 'display:block;margin:4px auto 0;background:none;border:0;color:#52525b;text-decoration:underline;font-size:14px;cursor:pointer';
+        more.onclick = function () { form.style.display = ''; more.remove(); };
+        form.parentNode.insertBefore(more, form);
+      });
     }).catch(function () {});
   });
 
