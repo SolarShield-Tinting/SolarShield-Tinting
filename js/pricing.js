@@ -18,6 +18,9 @@ export function darkerThanLegal(vehicle, which, s) {
 
 // Add-ons that are film going on glass (and so get a shade). Removal is labor only.
 export const NO_SHADE = ['removal'];
+// Add-ons with no set price: it depends on the job (1 door, 2 doors, back glass...), so they add
+// $0 to the quote and Drew prices them on site.
+export const VARIES = ['removal'];
 
 export function quote(cfg, a) {
   if (!cfg || !a || typeof a !== 'object') return { error: 'Missing answers' };
@@ -43,7 +46,8 @@ function autoQuote(c, a) {
   const addonNames = [];
   for (const ad of c.addons) {
     if (!picked.includes(ad.id)) continue;
-    lines.push({ desc: ad.name, carbon: ad.carbon, ceramic: ad.ceramic });
+    if (VARIES.includes(ad.id)) lines.push({ desc: ad.name + ' (price varies per job)', carbon: 0, ceramic: 0, varies: true });
+    else lines.push({ desc: ad.name, carbon: ad.carbon, ceramic: ad.ceramic });
     minutes += ad.minutes;
     addonNames.push(ad.name);
   }

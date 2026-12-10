@@ -86,7 +86,7 @@
       </div>
       <div class="s-label">Add-ons</div>
       <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
-        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${money(`auto.addons.${i}.carbon`, x.carbon)}${money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
+        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${x.id === 'removal' ? '<span class="s-varies">Varies per job</span>' : money(`auto.addons.${i}.carbon`, x.carbon) + money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
       </div>
       <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
       <p class="s-hint">Every shade shows on every window. Customers get a heads-up when a pick is darker than Florida allows (fronts must be over 28%).</p>`;

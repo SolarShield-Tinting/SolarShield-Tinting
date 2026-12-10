@@ -207,7 +207,8 @@ const screens = {
           <div class="amt">${dollars(q[f])}</div>
           <ul>${perks[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>
         ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
-        <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${dollars(l[S.film])}</td></tr>`).join('')}</table></details>
+        <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}</table></details>
+        ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We'll confirm it with you before we start.</p>' : ''}
         ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}`,
       ok: true,
       next: 'Pick a time',
@@ -314,8 +315,8 @@ const screens = {
 function recapLines() {
   const q = priced();
   if (q.error) return '';
-  return `<table class="recap-lines">${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${dollars(l[S.film])}</td></tr>`).join('')}
-    <tr class="tot"><td>Total${q.estimate ? ' (estimate)' : ''}</td><td>${dollars(q[S.film])}</td></tr></table>`;
+  return `<table class="recap-lines">${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}
+    <tr class="tot"><td>Total${q.estimate ? ' (estimate)' : ''}${q.lines.some((l) => l.varies) ? ' + removal' : ''}</td><td>${dollars(q[S.film])}</td></tr></table>`;
 }
 
 function hours(min) { const h = min / 60; return (Number.isInteger(h) ? h : h.toFixed(1)) + ' hour' + (h === 1 ? '' : 's'); }

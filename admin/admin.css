@@ -329,6 +329,7 @@ button.day-head { background: transparent; border: 0; border-bottom: 2px solid v
 .s-label { font-size: 12px; color: var(--mute); letter-spacing: .05em; text-transform: uppercase; margin: 14px 0 6px; }
 .s-hint { color: var(--mute); font-size: 12.5px; margin: 8px 0 0; line-height: 1.4; }
 .s-hint.warn { color: var(--orange); }
+.s-varies { grid-column: span 2; color: var(--mute); font-size: 13px; text-align: center; }
 .s-toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; }
 .sw { flex: none; width: 52px; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: #000; position: relative; padding: 0; }
 .sw i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--mute); transition: left .15s; }
