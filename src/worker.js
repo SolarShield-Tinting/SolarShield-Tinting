@@ -22,6 +22,9 @@ export default {
     try {
       if (url.pathname === '/api/quote') return await handleQuote(request, env);
 
+      const rcpt = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{20,40})\/?$/);
+      if (rcpt) return await receiptPage(env, rcpt[1]);
+
       if (ADMIN_PATHS.test(url.pathname)) {
         // The Access login only covers the bare domain, so send www admin pages there.
         if (url.hostname.startsWith('www.') && request.method === 'GET' && url.pathname.startsWith('/admin')) {
@@ -177,7 +180,158 @@ async function handleAdminApi(request, env, url, who) {
     }
   }
 
+  if (res === 'receipts') {
+    if (m === 'GET' && !id) {
+      const bid = parseInt(url.searchParams.get('booking_id') || '', 10);
+      const rows = Number.isInteger(bid)
+        ? await env.DB.prepare('SELECT * FROM receipts WHERE booking_id = ? ORDER BY created_at DESC').bind(bid).all()
+        : await env.DB.prepare('SELECT * FROM receipts ORDER BY created_at DESC LIMIT 100').all();
+      return json({ receipts: rows.results.map(receiptOut) });
+    }
+    if (m === 'POST' && !id) {
+      const v = receiptFields(await readJson(request));
+      if (v.error) return json(v, 400);
+      const token = randomToken();
+      const r = await env.DB.prepare(`INSERT INTO receipts
+          (created_at, token, booking_id, customer, phone, email, service, vehicle, address, items,
+           discount_cents, tip_cents, total_cents, paid_with, note, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid')`)
+        .bind(new Date().toISOString(), token, v.booking_id, v.customer, v.phone, v.email, v.service, v.vehicle,
+          v.address, JSON.stringify(v.items), v.discount_cents, v.tip_cents, v.total_cents, v.paid_with, v.note)
+        .run();
+      if (v.booking_id) await env.DB.prepare("UPDATE bookings SET status = 'done' WHERE id = ? AND status = 'confirmed'").bind(v.booking_id).run();
+      const row = await env.DB.prepare('SELECT * FROM receipts WHERE id = ?').bind(r.meta.last_row_id).first();
+      return json({ receipt: receiptOut(row) }, 201);
+    }
+    if (m === 'PATCH' && id) {
+      const b = await readJson(request);
+      if (!['paid', 'void'].includes(b.status)) return json({ error: 'Bad status' }, 400);
+      await env.DB.prepare('UPDATE receipts SET status = ? WHERE id = ?').bind(b.status, id).run();
+      const row = await env.DB.prepare('SELECT * FROM receipts WHERE id = ?').bind(id).first();
+      return row ? json({ receipt: receiptOut(row) }) : json({ error: 'Not found' }, 404);
+    }
+  }
+
   return json({ error: 'Not found' }, 404);
+}
+
+// ---------------------------------------------------------------- receipts
+
+const PAID_WITH = { cash: 'Cash', card: 'Card', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', check: 'Check', other: 'Other' };
+const MAX_CENTS = 10000000; // $100,000
+
+function cents(v) {
+  const n = Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100);
+  return Number.isFinite(n) && n >= 0 && n <= MAX_CENTS ? n : null;
+}
+
+// Validates a new receipt; the total is always worked out here, never trusted from the page.
+function receiptFields(b) {
+  const customer = clean(b.customer, 120);
+  if (!customer) return { error: 'Customer name is required' };
+  const list = Array.isArray(b.items) ? b.items.slice(0, 20) : [];
+  const items = [];
+  for (const it of list) {
+    const desc = clean(it && it.desc, 120);
+    const c = cents(it && it.amount);
+    if (!desc && !c) continue;
+    if (!desc) return { error: 'Every line needs a description' };
+    if (c === null) return { error: 'Check the amount on "' + desc + '"' };
+    items.push({ desc, cents: c });
+  }
+  if (!items.length) return { error: 'Add at least one line' };
+  const discount = b.discount === '' || b.discount == null ? 0 : cents(b.discount);
+  const tip = b.tip === '' || b.tip == null ? 0 : cents(b.tip);
+  if (discount === null || tip === null) return { error: 'Check the discount / tip' };
+  const subtotal = items.reduce((s, it) => s + it.cents, 0);
+  const total = subtotal - discount + tip;
+  if (total < 0) return { error: 'Discount is bigger than the total' };
+  const email = clean(b.email, 160);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'That email looks off' };
+  return {
+    booking_id: Number.isInteger(b.booking_id) ? b.booking_id : null,
+    customer, phone: clean(b.phone, 40), email,
+    service: clean(b.service, 80), vehicle: clean(b.vehicle, 300), address: clean(b.address, 300),
+    items, discount_cents: discount, tip_cents: tip, total_cents: total,
+    paid_with: PAID_WITH[b.paid_with] ? b.paid_with : 'cash', note: clean(b.note, 600),
+  };
+}
+
+function receiptOut(row) {
+  let items = [];
+  try { items = JSON.parse(row.items); } catch {}
+  return { ...row, items, number: receiptNo(row.id), path: '/r/' + row.token };
+}
+function receiptNo(id) { return 'R-' + String(id).padStart(4, '0'); }
+function money(c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function escHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function randomToken() {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// The page a customer opens from the texted / emailed link.
+async function receiptPage(env, token) {
+  const row = await env.DB.prepare('SELECT * FROM receipts WHERE token = ?').bind(token).first();
+  const head = { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
+  if (!row) return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt not found</title><p style="font-family:system-ui;padding:24px">This receipt link isn\'t valid. Call or text (727) 598-TINT and we\'ll resend it.</p>', { status: 404, headers: head });
+  const r = receiptOut(row);
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(r.created_at));
+  const subtotal = r.items.reduce((s, it) => s + it.cents, 0);
+  const vehicleJob = /auto|fleet|windshield|vehicle|car|truck/i.test(r.service + ' ' + r.vehicle) && !/resid|commer/i.test(r.service);
+  const lines = r.items.map(it => `<tr><td>${escHtml(it.desc)}</td><td class="amt">${money(it.cents)}</td></tr>`).join('');
+  const extra = (r.discount_cents ? `<tr class="sub"><td>Discount</td><td class="amt">-${money(r.discount_cents)}</td></tr>` : '') +
+    (r.tip_cents ? `<tr class="sub"><td>Tip</td><td class="amt">${money(r.tip_cents)}</td></tr>` : '');
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Receipt ${r.number} · SolarShield Mobile Tinting</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#e9e7e1;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#15171a}
+  .sheet{max-width:460px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 0 1px #d8d4c8}
+  .band{background:#0b0c0f;padding:22px 22px 18px;border-bottom:4px solid #ffd000}
+  .band img{height:40px;width:auto;display:block}
+  .band p{margin:10px 0 0;color:#c7cad2;font-size:13px}
+  .band a{color:#ffd000;text-decoration:none;font-weight:600}
+  main{padding:22px}
+  .void{background:#fee2e2;color:#991b1b;font-weight:800;text-align:center;padding:10px;border-radius:8px;margin-bottom:16px;letter-spacing:.06em}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .no{font-weight:800;font-size:13px;letter-spacing:.12em;color:#6b6656}
+  .day{font-size:13px;color:#6b6656}
+  h1{margin:6px 0 2px;font-size:26px;line-height:1.1}
+  .what{color:#4b4f58;font-size:14px;margin:0}
+  table{width:100%;border-collapse:collapse;margin:20px 0 6px;font-size:15px}
+  td{padding:10px 0;border-bottom:1px dashed #d9d4c4;vertical-align:top}
+  td.amt{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}
+  tr.sub td{color:#4b4f58;font-size:14px}
+  .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding:14px 16px;background:#0b0c0f;color:#fff;border-radius:10px}
+  .total span{font-size:13px;letter-spacing:.12em;font-weight:700;color:#ffd000}
+  .total b{font-size:30px;font-variant-numeric:tabular-nums}
+  .paid{margin:12px 0 0;font-size:14px;color:#15803d;font-weight:700}
+  .note{margin:14px 0 0;font-size:14px;color:#4b4f58;white-space:pre-wrap}
+  .warranty{margin:20px 0 0;padding:12px 14px;border:2px solid #ffd000;border-radius:10px;font-size:14px;font-weight:600}
+  .thanks{margin:22px 0 0;font-size:14px;color:#4b4f58}
+  .print{margin:22px 0 8px;width:100%;padding:14px;border:0;border-radius:10px;background:#ffd000;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+  @media print{body{background:#fff}.sheet{box-shadow:none}.print{display:none}}
+</style></head><body><div class="sheet">
+<header class="band"><img src="/images/solar_shield_logo.png" alt="SolarShield Mobile Tinting">
+<p>Mobile window tinting · <a href="tel:7275988468">(727) 598-TINT</a> · solarshieldmobiletinting.com</p></header>
+<main>
+${r.status === 'void' ? '<div class="void">THIS RECEIPT WAS VOIDED</div>' : ''}
+<div class="row"><span class="no">RECEIPT ${r.number}</span><span class="day">${escHtml(day)}</span></div>
+<h1>${escHtml(r.customer)}</h1>
+<p class="what">${escHtml([r.service, r.vehicle].filter(Boolean).join(' · '))}</p>
+<table>${lines}${(r.discount_cents || r.tip_cents) ? `<tr class="sub"><td>Subtotal</td><td class="amt">${money(subtotal)}</td></tr>` : ''}${extra}</table>
+<div class="total"><span>TOTAL</span><b>${money(r.total_cents)}</b></div>
+${r.status === 'paid' ? `<p class="paid">&#10003; Paid in full · ${escHtml(PAID_WITH[r.paid_with] || 'Other')}</p>` : ''}
+${r.note ? `<p class="note">${escHtml(r.note)}</p>` : ''}
+${vehicleJob ? '<p class="warranty">Lifetime warranty for as long as you own the vehicle.</p>' : ''}
+<p class="thanks">Thank you for choosing SolarShield Mobile Tinting! Questions about your tint? Call or text (727) 598-TINT.</p>
+<button class="print" onclick="window.print()">Save or print this receipt</button>
+</main></div></body></html>`;
+  return new Response(html, { headers: head });
 }
 
 // Validates booking input. `full` = creating (date + name required); otherwise only given fields.

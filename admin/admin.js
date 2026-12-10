@@ -261,12 +261,21 @@
         ${b.request_id ? `<dt>From</dt><dd>Request ${ticketNo(b.request_id)}</dd>` : ''}
       </dl>
       <div class="d-actions">
-        ${b.status === 'confirmed' ? '<button type="button" class="btn-yellow" data-act="done">MARK DONE</button>' : ''}
+        ${b.status !== 'cancelled' ? '<button type="button" class="btn-yellow" data-act="receipt">RECEIPT</button>' : ''}
+        ${b.status === 'confirmed' ? '<button type="button" class="btn-line" data-act="done">Mark done</button>' : ''}
         ${b.status !== 'confirmed' ? '<button type="button" class="btn-line" data-act="reopen">Back to confirmed</button>' : ''}
         <button type="button" class="btn-line" data-act="edit">Edit / move</button>
         ${b.status !== 'cancelled' ? '<button type="button" class="btn-line danger" data-act="cancel">Cancel job</button>' : ''}
-      </div>`);
+      </div>
+      <div class="d-section hidden" id="job-receipts"><h3>Receipts</h3><ul class="r-list"></ul></div>`);
     const body = $('drawer-body');
+    body.querySelector('[data-act="receipt"]')?.addEventListener('click', () => openReceiptForm(b));
+    api('receipts?booking_id=' + b.id).then(({ receipts }) => {
+      if (!receipts.length || !$('job-receipts')) return;
+      $('job-receipts').classList.remove('hidden');
+      $('job-receipts').querySelector('.r-list').innerHTML = receipts.map(receiptRow).join('');
+      wireReceiptRows($('job-receipts'), receipts);
+    }).catch(() => {});
     const set = (status, msg) => async () => {
       await api('bookings/' + b.id, { method: 'PATCH', body: { status } });
       toast(msg); closeDrawer(); refreshAll();
@@ -327,6 +336,134 @@
       if (f.date < from || f.date > to) state.anchor = state.view === 'week' ? f.date : f.date.slice(0, 8) + '01';
       closeDrawer();
       refreshAll();
+    });
+  }
+
+  // ------------------------------------------------------------ receipts (made on the spot at the job)
+  const PAID_WITH = [['cash', 'Cash'], ['card', 'Card'], ['zelle', 'Zelle'], ['venmo', 'Venmo'], ['cashapp', 'Cash App'], ['check', 'Check'], ['other', 'Other']];
+  const QUICK_LINES = ['Windshield strip', 'Full windshield', 'Extra window', 'Old tint removal', 'Sunroof'];
+  function toCents(v) {
+    const n = Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+  function money(c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function receiptUrl(r) { return location.origin + r.path; }
+  function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || 'there'; }
+  function receiptMessage(r) {
+    return `Hi ${firstName(r.customer)}, thanks for choosing SolarShield Mobile Tinting! Here's your receipt (${money(r.total_cents)}): ${receiptUrl(r)}`;
+  }
+  function smsLink(phone, text) { return 'sms:' + String(phone || '').replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(text); }
+  function mailLink(email, r) {
+    return 'mailto:' + encodeURIComponent(email || '') + '?subject=' + encodeURIComponent('Your SolarShield receipt ' + r.number) +
+      '&body=' + encodeURIComponent(receiptMessage(r) + '\n\nSolarShield Mobile Tinting\n(727) 598-TINT');
+  }
+
+  function receiptRow(r) {
+    return `<li class="r-row ${r.status === 'void' ? 'void' : ''}" data-rid="${r.id}">
+      <span><b>${esc(r.number)}</b> · ${esc(fmtStamp(r.created_at))}</span><span class="r-amt">${esc(money(r.total_cents))}</span></li>`;
+  }
+  function wireReceiptRows(root, receipts) {
+    root.querySelectorAll('.r-row').forEach((li) => li.addEventListener('click', () => {
+      const r = receipts.find((x) => x.id === Number(li.dataset.rid)); if (r) openReceiptSent(r);
+    }));
+  }
+
+  function lineHtml(desc, amount) {
+    return `<div class="r-line"><input class="r-desc" placeholder="What you did" value="${esc(desc)}" maxlength="120">
+      <input class="r-money" inputmode="decimal" placeholder="$0" value="${esc(amount)}"><button type="button" class="r-x" aria-label="Remove line">&times;</button></div>`;
+  }
+
+  function openReceiptForm(b) {
+    const priceCents = toCents(b.price);
+    const firstDesc = [shortSvc(b.service) || 'Window tint', b.vehicle].filter(Boolean).join(' — ');
+    let paid = 'cash';
+    openDrawer(`
+      <div class="d-kicker">NEW RECEIPT</div>
+      <div class="d-title">${esc(b.name)}</div>
+      <div class="r-total"><span>TOTAL</span><b id="r-total">$0.00</b></div>
+      <div class="r-lines" id="r-lines">${lineHtml(firstDesc, priceCents ? (priceCents / 100).toFixed(2) : '')}</div>
+      <div class="r-quick">${QUICK_LINES.map((q) => `<button type="button" data-q="${esc(q)}">+ ${esc(q)}</button>`).join('')}<button type="button" data-q="">+ Line</button></div>
+      <div class="r-label">PAID WITH</div>
+      <div class="r-paid" id="r-paid">${PAID_WITH.map(([k, t]) => `<button type="button" data-p="${k}" class="${k === paid ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <details class="r-more"><summary>+ Discount, tip, email, note</summary>
+      <div class="form r-extra">
+        <label>Discount<input id="r-discount" inputmode="decimal" placeholder="$0"></label>
+        <label>Tip<input id="r-tip" inputmode="decimal" placeholder="$0"></label>
+        <label class="full">Email (optional)<input id="r-email" type="email" placeholder="To email the receipt"></label>
+        <label class="full">Note on receipt (optional)<input id="r-note" maxlength="600" placeholder="Film used, shade, anything to remember"></label>
+      </div></details>
+      <div class="d-actions"><button type="button" class="btn-yellow r-save" id="r-save">SAVE RECEIPT</button></div>`);
+    const body = $('drawer-body');
+    const lines = $('r-lines');
+    const recalc = () => {
+      let sum = 0;
+      lines.querySelectorAll('.r-money').forEach((i) => { sum += toCents(i.value); });
+      const t = sum - toCents($('r-discount').value) + toCents($('r-tip').value);
+      $('r-total').textContent = money(Math.max(0, t));
+    };
+    lines.addEventListener('input', recalc);
+    body.querySelector('.r-extra').addEventListener('input', recalc);
+    lines.addEventListener('click', (e) => {
+      const x = e.target.closest('.r-x'); if (!x) return;
+      if (lines.children.length > 1) x.parentElement.remove(); else x.parentElement.querySelectorAll('input').forEach((i) => { i.value = ''; });
+      recalc();
+    });
+    body.querySelector('.r-quick').addEventListener('click', (e) => {
+      const q = e.target.closest('[data-q]'); if (!q) return;
+      lines.insertAdjacentHTML('beforeend', lineHtml(q.dataset.q, ''));
+      const added = lines.lastElementChild;
+      (q.dataset.q ? added.querySelector('.r-money') : added.querySelector('.r-desc')).focus();
+    });
+    $('r-paid').addEventListener('click', (e) => {
+      const p = e.target.closest('[data-p]'); if (!p) return;
+      paid = p.dataset.p;
+      $('r-paid').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === p));
+    });
+    recalc();
+    $('r-save').addEventListener('click', async () => {
+      const items = [...lines.querySelectorAll('.r-line')].map((l) => ({ desc: l.querySelector('.r-desc').value, amount: l.querySelector('.r-money').value }));
+      $('r-save').disabled = true;
+      try {
+        const { receipt } = await api('receipts', { method: 'POST', body: {
+          booking_id: b.id, customer: b.name, phone: b.phone, service: b.service, vehicle: b.vehicle, address: b.address,
+          items, discount: $('r-discount').value, tip: $('r-tip').value, email: $('r-email').value, note: $('r-note').value, paid_with: paid,
+        } });
+        toast('Receipt ' + receipt.number + ' saved');
+        refreshAll();
+        openReceiptSent(receipt);
+      } catch { $('r-save').disabled = false; }
+    });
+  }
+
+  // After saving (or tapping an old receipt): send it.
+  function openReceiptSent(r) {
+    const canShare = !!navigator.share;
+    openDrawer(`
+      <div class="d-kicker">RECEIPT ${esc(r.number)}${r.status === 'void' ? ' · VOID' : ''}</div>
+      <div class="d-title">${esc(r.customer)}</div>
+      <div class="r-total"><span>${r.status === 'void' ? 'VOIDED' : 'PAID · ' + esc((PAID_WITH.find(([k]) => k === r.paid_with) || [, 'Other'])[1]).toUpperCase()}</span><b>${esc(money(r.total_cents))}</b></div>
+      <div class="r-send">
+        ${r.phone ? `<a class="btn-yellow" href="${esc(smsLink(r.phone, receiptMessage(r)))}">TEXT IT</a>` : ''}
+        <a class="btn-dark" href="${esc(mailLink(r.email, r))}">EMAIL IT</a>
+        ${canShare ? '<button type="button" class="btn-line" data-act="share">SHARE</button>' : ''}
+        <a class="btn-line" target="_blank" rel="noopener" href="${esc(r.path)}">OPEN</a>
+      </div>
+      ${r.phone ? '' : '<p class="r-hint">No phone on this job: use Email or Share.</p>'}
+      <div class="d-actions">
+        <button type="button" class="btn-line" data-act="copy">Copy link</button>
+        ${r.status === 'paid' ? '<button type="button" class="btn-line danger" data-act="void">Void receipt</button>' : ''}
+      </div>`);
+    const body = $('drawer-body');
+    body.querySelector('[data-act="share"]')?.addEventListener('click', () => {
+      navigator.share({ title: 'SolarShield receipt ' + r.number, text: receiptMessage(r).replace(/: https?:\S+$/, ''), url: receiptUrl(r) }).catch(() => {});
+    });
+    body.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(receiptUrl(r)); toast('Link copied'); } catch { prompt('Receipt link:', receiptUrl(r)); }
+    });
+    body.querySelector('[data-act="void"]')?.addEventListener('click', async () => {
+      if (!confirm('Void receipt ' + r.number + '? The customer\'s link will show it as voided.')) return;
+      const { receipt } = await api('receipts/' + r.id, { method: 'PATCH', body: { status: 'void' } });
+      toast('Receipt voided'); openReceiptSent(receipt);
     });
   }
 
