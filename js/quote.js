@@ -208,7 +208,7 @@ const screens = {
           <ul>${perks[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>
         ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
         <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}</table></details>
-        ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We'll confirm it with you before we start.</p>' : ''}
+        ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We&rsquo;ll confirm it with you before we start.</p>' : ''}
         ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}`,
       ok: true,
       next: 'Pick a time',
