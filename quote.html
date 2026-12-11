@@ -101,6 +101,13 @@
     .win.on { border-color: var(--y); background: #1a170a; }
     .win.on b { color: var(--y); }
     .win:disabled { opacity: .35; cursor: default; }
+    .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    .time { border: 1.5px solid var(--line); background: var(--panel); border-radius: 10px; min-height: 46px; font-weight: 700; font-size: 15px; }
+    .time.on { border-color: var(--y); color: var(--y); background: #1a170a; }
+    .cars { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+    .car { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+    .car button { border: 0; background: none; color: var(--mute); font-size: 20px; min-width: 36px; min-height: 36px; }
+    .addcar { width: 100%; margin-top: 12px; border: 1.5px dashed var(--line); background: transparent; border-radius: 12px; min-height: 50px; font-weight: 700; font-size: 15px; color: var(--y); }
     .wxline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); margin-top: 10px; }
     .wxline.wet { color: #7cc4ff; }
     .wxline svg { width: 20px; height: 20px; flex: none; }

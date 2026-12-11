@@ -3,7 +3,9 @@
 // All prices are whole dollars, set by the owner in the admin SETUP tab.
 
 export const FILMS = { carbon: 'Carbon', ceramic: 'Ceramic' };
-export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business' };
+export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business', fleet: 'Fleet' };
+export const MAX_CARS = 6;      // cars one customer can book in one go
+export const MAX_FLEET = 200;
 
 // Florida: front side windows must let in more than 28% of light; back windows more than
 // 15% on cars, more than 6% on SUVs, trucks and vans. Every shade is offered on every window;
@@ -24,9 +26,35 @@ export const VARIES = ['removal'];
 
 export function quote(cfg, a) {
   if (!cfg || !a || typeof a !== 'object') return { error: 'Missing answers' };
-  if (a.kind === 'auto') return autoQuote(cfg.auto, a);
+  if (a.kind === 'auto') return carsQuote(cfg.auto, a);
   if (a.kind === 'home' || a.kind === 'biz') return glassQuote(cfg[a.kind], a);
+  if (a.kind === 'fleet') return fleetQuote(a);
   return { error: 'Pick what we are tinting' };
+}
+
+// One or more cars in one booking (a.cars), or the older single-car answers.
+function carsQuote(c, a) {
+  const list = Array.isArray(a.cars) ? a.cars.slice(0, MAX_CARS) : [a];
+  if (!list.length) return { error: 'Pick your vehicle' };
+  const each = list.map((car) => autoQuote(c, car || {}));
+  const bad = each.find((q) => q.error);
+  if (bad) return each.length > 1 ? { error: 'Car ' + (each.indexOf(bad) + 1) + ': ' + bad.error } : bad;
+  if (each.length === 1) return { ...each[0], cars: 1 };
+  const lines = each.flatMap((q, i) => q.lines.map((l) => ({ ...l, desc: 'Car ' + (i + 1) + ': ' + l.desc })));
+  const out = finish(lines, each.reduce((n, q) => n + q.minutes, 0), false,
+    (film) => each.length + ' cars: ' + each.map((q) => q.summary(film).replace(' · ' + FILMS[film], '')).join(' + ') + ' · ' + FILMS[film], 'auto');
+  return { ...out, cars: each.length };
+}
+
+// Fleet: no instant price. He quotes it after looking at the vehicles.
+function fleetQuote(a) {
+  const n = Math.max(0, Math.min(MAX_FLEET, parseInt(a.vehicles, 10) || 0));
+  const w = Math.max(0, Math.min(20, parseInt(a.windows, 10) || 0));
+  if (!n) return { error: 'How many vehicles?' };
+  if (!w) return { error: 'How many windows per vehicle?' };
+  const t = n + ' vehicle' + (n === 1 ? '' : 's') + ', ' + w + ' window' + (w === 1 ? '' : 's') + ' each';
+  return { kind: 'fleet', lines: [], carbon: 0, ceramic: 0, minutes: 0, estimate: true, noPrice: true,
+    cars: n, summary: (film) => 'Fleet: ' + t + (film ? ' · ' + FILMS[film] : '') };
 }
 
 function autoQuote(c, a) {

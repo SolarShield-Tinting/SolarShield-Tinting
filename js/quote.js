@@ -1,6 +1,6 @@
 // SolarShield instant price + booking. One question per screen, phone first.
 // Prices come from the owner's SETUP; the server re-prices the booking on its own.
-import { quote, darkerThanLegal, NO_SHADE, dollars } from './pricing.js';
+import { quote, darkerThanLegal, NO_SHADE, dollars, MAX_CARS, MAX_FLEET } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,8 +9,10 @@ const preview = new URLSearchParams(location.search).has('preview');
 const S = {
   cfg: null, step: 'kind',
   kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {},
+  cars: [], // cars already set up when booking more than one (the one on screen is not in here)
   counts: {}, stories: 1, removal: false, after_hours: false,
-  film: null, days: null, daysFor: 0, date: null, slot: null,
+  fleet: { vehicles: 0, windows: 0 },
+  film: null, days: null, daysFor: '', date: null, time: null,
   contact: { name: '', phone: '', address: '', email: '', notes: '' },
   sending: false, result: null, error: '',
 };
@@ -19,7 +21,10 @@ const FLOWS = {
   auto: ['kind', 'vehicle', 'windows', 'shade', 'film', 'price', 'day', 'contact', 'done'],
   home: ['kind', 'glass', 'details', 'film', 'price', 'day', 'contact', 'done'],
   biz: ['kind', 'glass', 'details', 'film', 'price', 'day', 'contact', 'done'],
+  fleet: ['kind', 'fleet', 'film', 'day', 'contact', 'done'],
 };
+// Cars book instantly; fleet, home and business are requests he confirms.
+const instant = () => S.kind === 'auto' && S.cfg.online.auto_confirm;
 const flow = () => FLOWS[S.kind] || FLOWS.auto;
 const PERKS = {
   carbon: ['Blocks heat + glare', "Won't fade purple", 'No phone/GPS interference'],
@@ -29,6 +34,7 @@ const PERKS = {
 const ICON = {
   car: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 40v-8l6-2 8-10h22l10 10 6 2v8z"/><circle cx="18" cy="42" r="5" fill="#0A0C10"/><circle cx="46" cy="42" r="5" fill="#0A0C10"/><path d="M22 22l-5 8h30l-7-8z"/></svg>',
   home: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 30L32 10l24 20"/><path d="M14 26v28h36V26"/><rect x="21" y="32" width="9" height="9"/><rect x="34" y="32" width="9" height="9"/></svg>',
+  fleet: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M4 44V22h30v22z"/><path d="M34 30h12l8 8v6H34"/><circle cx="14" cy="46" r="5" fill="#0A0C10"/><circle cx="44" cy="46" r="5" fill="#0A0C10"/><path d="M10 16h30M16 10h30" opacity=".6"/></svg>',
   biz: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 54V22h48v32"/><path d="M6 22l6-10h40l6 10"/><rect x="14" y="30" width="14" height="16"/><rect x="34" y="30" width="16" height="24"/></svg>',
   shield: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
 };
@@ -41,12 +47,16 @@ const WX = {
   fog: '<svg viewBox="0 0 24 24" fill="none" stroke="#c9ced8" stroke-width="2"><path d="M4 9h16M6 13h12M4 17h16"/></svg>',
 };
 
+const thisCar = () => ({ vehicle: S.vehicle, coverage: S.coverage, addons: S.addons, front_shade: S.front_shade, back_shade: S.back_shade, addon_shades: S.addon_shades });
 function answers() {
-  if (S.kind === 'auto') {
-    return { kind: 'auto', vehicle: S.vehicle, coverage: S.coverage, addons: S.addons, front_shade: S.front_shade, back_shade: S.back_shade, addon_shades: S.addon_shades };
-  }
+  if (S.kind === 'auto') return { kind: 'auto', cars: [...S.cars, thisCar()] };
+  if (S.kind === 'fleet') return { kind: 'fleet', vehicles: S.fleet.vehicles, windows: S.fleet.windows };
   return { kind: S.kind, counts: S.counts, stories: S.stories, removal: S.removal, after_hours: S.after_hours };
 }
+function newCar() {
+  Object.assign(S, { vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {} });
+}
+const carCount = () => (S.kind === 'auto' ? S.cars.length + 1 : 0);
 const priced = () => quote(S.cfg, answers());
 const vehicle = () => S.cfg.auto.vehicles.find((v) => v.id === S.vehicle);
 
@@ -57,7 +67,7 @@ const screens = {
       html: `<div class="kicker">INSTANT PRICE</div><h1>What are we tinting?</h1>
         <p class="sub">Your price in under a minute. We come to you.</p>
         <div class="grid one">
-          ${[['auto', 'Vehicle', 'Car, truck, SUV, van', ICON.car], ['home', 'Home', 'Heat, glare, privacy', ICON.home], ['biz', 'Business', 'Storefront, office', ICON.biz]]
+          ${[['auto', 'Vehicle', 'Car, truck, SUV, van', ICON.car], ['home', 'Home', 'Heat, glare, privacy', ICON.home], ['biz', 'Business', 'Storefront, office', ICON.biz], ['fleet', 'Fleet', 'Several work vehicles', ICON.fleet]]
             .map(([k, t, s, i]) => `<button type="button" class="tile big ${S.kind === k ? 'on' : ''}" data-kind="${k}">${i}<div><b>${t}</b><span>${s}</span></div></button>`).join('')}
         </div>`,
       ok: !!S.kind,
@@ -72,7 +82,7 @@ const screens = {
 
   vehicle() {
     return {
-      html: `<div class="kicker">STEP 1 · VEHICLE</div><h1>What do you drive?</h1>
+      html: `<div class="kicker">${S.cars.length ? 'CAR ' + carCount() + ' · VEHICLE' : 'STEP 1 · VEHICLE'}</div><h1>${S.cars.length ? 'Next vehicle?' : 'What do you drive?'}</h1>
         <div class="grid">${S.cfg.auto.vehicles.map((v) => `<button type="button" class="tile ${S.vehicle === v.id ? 'on' : ''}" data-v="${esc(v.id)}"><b>${esc(v.name)}</b></button>`).join('')}</div>`,
       ok: !!S.vehicle,
       wire(root) {
@@ -180,6 +190,25 @@ const screens = {
     };
   },
 
+  fleet() {
+    const F = S.fleet;
+    const row = (k, label, max) => `<div class="stepper"><div><b>${label}</b></div>
+      <div class="ctl"><button type="button" data-d="-1" data-k="${k}" aria-label="Fewer">−</button><output>${F[k]}</output><button type="button" data-d="1" data-k="${k}" data-max="${max}" aria-label="More">+</button></div></div>`;
+    return {
+      html: `<div class="kicker">FLEET</div><h1>Tell us about the fleet</h1>
+        <p class="sub">A rough count is fine. We'll look at the vehicles and send you a fleet price before anything is booked for sure.</p>
+        <div class="steppers">${row('vehicles', 'How many vehicles?', MAX_FLEET)}${row('windows', 'Windows to tint on each', 20)}</div>`,
+      ok: F.vehicles > 0 && F.windows > 0,
+      wire(root) {
+        root.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+          const k = b.dataset.k, max = k === 'vehicles' ? MAX_FLEET : 20;
+          F[k] = Math.max(0, Math.min(max, F[k] + Number(b.dataset.d)));
+          S.days = null; render();
+        });
+      },
+    };
+  },
+
   film() {
     return {
       html: `<div class="kicker">FILM</div><h1>Carbon or Ceramic?</h1>
@@ -200,7 +229,8 @@ const screens = {
     if (q.error) return { html: `<p class="err">${esc(q.error)}</p>`, ok: false };
     const perks = PERKS;
     return {
-      html: `<div class="kicker">YOUR PRICE</div><h1>${q.estimate ? 'Your estimate' : 'Your price'}</h1>
+      html: `<div class="kicker">YOUR PRICE${carCount() > 1 ? ' · ' + carCount() + ' CARS' : ''}</div><h1>${q.estimate ? 'Your estimate' : 'Your price'}</h1>
+        ${carCount() > 1 ? `<div class="cars">${[...S.cars, thisCar()].map((c, i) => `<div class="car"><span><b>Car ${i + 1}</b> · ${esc(carName(c))}</span>${i < S.cars.length ? `<button type="button" data-rm="${i}" aria-label="Remove car ${i + 1}">&times;</button>` : ''}</div>`).join('')}</div>` : ''}
         <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
           ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
           <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
@@ -209,19 +239,25 @@ const screens = {
         ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
         <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}</table></details>
         ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We&rsquo;ll confirm it with you before we start.</p>' : ''}
-        ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}`,
+        ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}
+        ${S.kind === 'auto' && carCount() < MAX_CARS ? `<button type="button" class="addcar" id="addcar">+ Add another vehicle</button>` : ''}
+        ${S.kind === 'auto' && carCount() > S.cfg.online.one_job_max_cars ? `<p class="note">Weeknights fit up to ${S.cfg.online.one_job_max_cars} cars, so ${carCount()} cars books on a weekend.</p>` : ''}`,
       ok: true,
       next: 'Pick a time',
       wire(root) {
         root.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { S.film = b.dataset.f; render(); });
+        const add = root.querySelector('#addcar');
+        if (add) add.onclick = () => { S.cars.push(thisCar()); newCar(); S.days = null; S.step = 'vehicle'; render(); $('screen').scrollTop = 0; };
+        root.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { S.cars.splice(Number(b.dataset.rm), 1); S.days = null; render(true); });
       },
     };
   },
 
   day() {
     const q = priced();
-    if (!S.days || S.daysFor !== q.minutes) {
-      loadDays(q.minutes);
+    const key = daysKey(q);
+    if (!S.days || S.daysFor !== key) {
+      loadDays(key);
       return { html: '<div class="kicker">STEP · TIME</div><h1>Pick a day</h1><p class="loading">Checking the schedule…</p>', ok: false };
     }
     const sel = S.days.find((d) => d.date === S.date);
@@ -230,11 +266,10 @@ const screens = {
       const dw = dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' }).toUpperCase();
       const temp = d.wx ? (d.wx.hi ?? d.wx.lo) : null;
       const wx = d.wx && temp != null ? `${WX[d.wx.icon] || ''}<span>${temp}°${d.wx.rain >= 20 ? ` <span class="rain">${d.wx.rain}%</span>` : ''}</span>` : '';
-      const st = d.status === 'open' ? '' : `<div class="st">${d.status === 'full' ? 'Full' : 'Closed'}</div>`;
+      const st = d.status === 'open' ? '' : `<div class="st">${d.status === 'full' ? 'Full' : d.status === 'toomany' ? 'Max ' + S.cfg.online.one_job_max_cars : 'Closed'}</div>`;
       return `<button type="button" class="day ${S.date === d.date ? 'on' : ''}" data-day="${d.date}" ${d.status !== 'open' ? 'disabled' : ''}>
         <div class="dw">${dw}</div><div class="dn">${dt.getUTCDate()}</div>${st || `<div class="wx">${wx}</div>`}</button>`;
     };
-    const names = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
     let wxLine = '';
     if (sel && sel.wx) {
       const wet = sel.wx.rain >= 50;
@@ -245,19 +280,18 @@ const screens = {
       html: `<div class="kicker">STEP · TIME</div><h1>Pick a day</h1>
         ${open.length ? '' : '<p class="err">No open times online right now. Call or text (727) 598-TINT and we\'ll fit you in.</p>'}
         <div class="days" id="days">${S.days.map(dayBtn).join('')}</div>
-        ${sel ? `<div class="row-label">Arrival window · about ${hours(q.minutes)} of work</div>
-          <div class="wins">${sel.windows.map((w) => `<button type="button" class="win ${S.slot === w.slot ? 'on' : ''}" data-slot="${w.slot}" ${w.ok ? '' : 'disabled'}><b>${names[w.slot]}</b><span>${w.ok ? esc(w.label) : 'Full'}</span></button>`).join('')}</div>${wxLine}`
+        ${S.days.some((d) => d.status === 'toomany') ? `<p class="note">Weeknights fit up to ${S.cfg.online.one_job_max_cars} cars. For ${carCount()}, pick a weekend day.</p>` : ''}
+        ${sel ? `<div class="row-label">Start time${S.kind === 'fleet' ? '' : ' · about ' + hours(jobMinutes(q)) + ' of work'}</div>
+          <div class="times">${sel.times.map((t) => `<button type="button" class="time ${S.time === t.t ? 'on' : ''}" data-time="${t.t}">${esc(t.label)}</button>`).join('')}</div>
+          ${instant() ? '' : '<p class="note">This holds the time for you. We\'ll call or text to confirm it.</p>'}${wxLine}`
           : '<p class="note">Tap a day to see open times. Forecast shown for the next 7 days.</p>'}`,
-      ok: !!(sel && S.slot && sel.windows.some((w) => w.slot === S.slot && w.ok)),
+      ok: !!(sel && S.time && sel.times.some((t) => t.t === S.time)),
       wire(root) {
         root.querySelectorAll('[data-day]').forEach((b) => b.onclick = () => {
-          S.date = b.dataset.day; S.slot = null;
-          const d = S.days.find((x) => x.date === S.date);
-          const okW = d.windows.filter((w) => w.ok);
-          if (okW.length === 1) S.slot = okW[0].slot;
+          S.date = b.dataset.day; S.time = null;
           render(true);
         });
-        root.querySelectorAll('[data-slot]').forEach((b) => b.onclick = () => { S.slot = b.dataset.slot; render(true); });
+        root.querySelectorAll('[data-time]').forEach((b) => b.onclick = () => { S.time = b.dataset.time; render(true); });
       },
     };
   },
@@ -265,13 +299,13 @@ const screens = {
   contact() {
     const q = priced();
     const d = S.days.find((x) => x.date === S.date);
-    const w = d && d.windows.find((x) => x.slot === S.slot);
+    const t = d && d.times.find((x) => x.t === S.time);
     const c = S.contact;
     return {
       html: `<div class="kicker">LAST STEP</div><h1>Where do we come?</h1>
-        <div class="recap"><b>${dollars(q[S.film])}</b>${q.estimate ? ' est.' : ''} · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(dayName(S.date))} · ${esc(w ? w.label : '')} arrival</div>
+        <div class="recap">${q.noPrice ? '<b>Fleet quote</b>' : `<b>${dollars(q[S.film])}</b>${q.estimate ? ' est.' : ''}`} · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(dayName(S.date))} · start ${esc(t ? t.label : '')}${instant() ? '' : ' (we confirm)'}</div>
         <form class="form" id="cform" autocomplete="on" onsubmit="return false">
-          <div class="two"><label>Name<input name="name" autocomplete="name" value="${esc(c.name)}" required></label>
+          <div class="two"><label>${S.kind === 'fleet' || S.kind === 'biz' ? 'Name / company' : 'Name'}<input name="name" autocomplete="name" value="${esc(c.name)}" required></label>
           <label>Mobile<input name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(c.phone)}" required></label></div>
           <label>Address we come to<input name="address" autocomplete="street-address" value="${esc(c.address)}" placeholder="Street, city" required></label>
           <label>Email (optional)<input name="email" type="email" autocomplete="email" value="${esc(c.email)}"></label>
@@ -281,7 +315,7 @@ const screens = {
         <p class="fine">By booking you agree we can call or text this number about your appointment. Msg &amp; data rates may apply. Reply STOP to opt out.</p>
         ${S.error ? `<p class="err">${esc(S.error)}</p>` : ''}`,
       ok: contactOk() && !S.sending,
-      next: S.sending ? 'Sending…' : (S.cfg.online.auto_confirm ? 'Book it' : 'Request this time'),
+      next: S.sending ? 'Sending…' : (instant() ? 'Book it' : 'Send request'),
       wire(root) {
         const f = root.querySelector('#cform');
         const sync = () => {
@@ -302,7 +336,7 @@ const screens = {
       html: `<div class="done"><div class="check"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
         <div class="kicker">${confirmed ? 'YOU\'RE BOOKED' : 'REQUEST SENT'}</div>
         <h1>${confirmed ? 'See you soon!' : 'Got it!'}</h1>
-        <p class="sub" style="margin:0 0 14px">${confirmed ? 'We\'ll text you the day before with a closer arrival time.' : 'We\'ll text you shortly to confirm your time.'}</p>
+        <p class="sub" style="margin:0 0 14px">${confirmed ? 'We\'ll text you the day before to confirm.' : 'Your time is held. We\'ll call or text shortly to confirm it' + (r.kind === 'fleet' ? ' and go over your fleet price.' : '.')}</p>
         <div class="recap" style="text-align:left"><b>${esc(r.price)}</b> · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(r.when)}<br>${esc(r.summary)}</div>
         ${recapLines()}
         <div class="cta"><a class="y" href="sms:7275988468">Text us</a><a class="o" href="/">Back to site</a></div></div>`,
@@ -314,11 +348,21 @@ const screens = {
 // The price breakdown on the "Got it" screen, from the same math the server used.
 function recapLines() {
   const q = priced();
-  if (q.error) return '';
+  if (q.error || q.noPrice) return '';
   return `<table class="recap-lines">${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}
     <tr class="tot"><td>Total${q.estimate ? ' (estimate)' : ''}${q.lines.some((l) => l.varies) ? ' + removal' : ''}</td><td>${dollars(q[S.film])}</td></tr></table>`;
 }
 
+function carName(c) {
+  const v = S.cfg.auto.vehicles.find((x) => x.id === c.vehicle);
+  return (v ? v.name : 'Vehicle') + (c.coverage === 'fronts' ? ', 2 front doors' : '');
+}
+// Same length the server holds: cars x time per car (fleet too), home/business from the window count.
+function jobMinutes(q) { return q.kind === 'auto' ? carCount() * S.cfg.online.car_minutes : q.minutes; }
+function daysKey(q) {
+  const count = q.kind === 'fleet' ? S.fleet.vehicles : carCount();
+  return 'kind=' + q.kind + '&count=' + count + '&minutes=' + (q.minutes || 0);
+}
 function hours(min) { const h = min / 60; return (Number.isInteger(h) ? h : h.toFixed(1)) + ' hour' + (h === 1 ? '' : 's'); }
 function dayName(s) { return new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' }); }
 function contactOk() {
@@ -326,19 +370,20 @@ function contactOk() {
   return c.name.trim().length > 1 && c.phone.replace(/\D/g, '').length >= 10 && c.address.trim().length >= 6;
 }
 
-async function loadDays(minutes) {
-  if (loadDays.busy === minutes) return;
-  loadDays.busy = minutes;
+async function loadDays(key) {
+  if (loadDays.busy === key) return;
+  loadDays.busy = key;
   try {
-    const res = await fetch('/api/book/days?minutes=' + minutes);
+    const res = await fetch('/api/book/days?' + key);
     const data = await res.json();
-    S.days = data.days || []; S.daysFor = minutes;
+    S.days = data.days || []; S.daysFor = key;
     const d = S.days.find((x) => x.date === S.date);
-    if (!d || d.status !== 'open') { S.date = null; S.slot = null; }
+    if (!d || d.status !== 'open') { S.date = null; S.time = null; }
+    else if (!d.times.some((t) => t.t === S.time)) S.time = null;
   } catch {
-    S.days = []; S.daysFor = minutes;
+    S.days = []; S.daysFor = key;
   }
-  loadDays.busy = 0;
+  loadDays.busy = '';
   if (S.step === 'day') render();
 }
 
@@ -349,12 +394,12 @@ async function submit() {
   try {
     const res = await fetch('/api/book', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: answers(), film: S.film, date: S.date, slot: S.slot, ...S.contact, website: f ? f.elements.website.value : '' }),
+      body: JSON.stringify({ answers: answers(), film: S.film, date: S.date, start: S.time, ...S.contact, website: f ? f.elements.website.value : '' }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       S.error = data.error || 'Something went wrong. Please call or text (727) 598-TINT.';
-      if (data.refresh) { S.days = null; S.slot = null; S.sending = false; S.step = 'day'; render(); return; }
+      if (data.refresh) { S.days = null; S.time = null; S.sending = false; S.step = 'day'; render(); return; }
     } else {
       S.result = data; S.step = 'done';
     }
@@ -367,6 +412,9 @@ async function submit() {
 
 // ------------------------------------------------------------------ frame
 function go(dir) {
+  if (dir < 0 && S.step === 'vehicle' && S.cars.length) {
+    Object.assign(S, S.cars.pop()); S.days = null; S.step = 'price'; S.error = ''; render(); return;
+  }
   const f = flow();
   const i = f.indexOf(S.step);
   S.step = f[Math.max(0, Math.min(f.length - 1, i + dir))];
@@ -411,5 +459,7 @@ $('back').onclick = () => go(-1);
     closed(); return;
   }
   if (!S.cfg.online.enabled && !preview) { closed(); return; }
+  const k = new URLSearchParams(location.search).get('kind');
+  if (FLOWS[k]) { S.kind = k; S.step = FLOWS[k][1]; }
   render();
 })();

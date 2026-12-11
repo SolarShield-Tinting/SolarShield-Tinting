@@ -3,21 +3,27 @@
 //   GET  /api/book/days?minutes= which days / arrival windows are open, with the forecast
 //   POST /api/book               book it (prices recomputed here, never trusted from the page)
 //   GET  /api/weather            7-day service-area forecast
-// Customers pick an ARRIVAL WINDOW (morning / afternoon / evening), not an exact time, so the
-// owner can still order his day by route. Windows come from his weekly hours in SETUP.
+// Customers pick an exact START TIME (every 30 min, from his day's start up to its last start).
+// A booking holds cars x car_minutes (fleet too; home/business use the window estimate) plus
+// travel_min once at the end. Rules + numbers come from SETUP (see settings.js).
 
-import { quote, FILMS, KINDS, dollars } from '../js/pricing.js';
+import { quote, FILMS, KINDS, dollars, MAX_CARS, MAX_FLEET } from '../js/pricing.js';
 import { loadConfig, publicConfig, DAYS } from './settings.js';
 import { forecast } from './weather.js';
 import { notifyOwner } from './push.js';
 
 const TZ = 'America/New_York';
-const TRAVEL_MIN = 30; // drive + setup buffer between jobs
-export const WINDOWS = [
-  { slot: 'morning', from: 0, to: 12 * 60 },
-  { slot: 'afternoon', from: 12 * 60, to: 17 * 60 },
-  { slot: 'evening', from: 17 * 60, to: 24 * 60 },
-];
+const STEP_MIN = 30;   // start times offered every 30 min
+const MAX_JOB = 12 * 60; // a long request (fleet) holds at most the rest of the day
+
+// How long a job holds the calendar, before travel.
+export function jobLength(cfg, kind, count, minutes) {
+  if (kind === 'auto' || kind === 'fleet') {
+    const n = Math.max(1, Math.min(kind === 'fleet' ? MAX_FLEET : MAX_CARS, parseInt(count, 10) || 1));
+    return Math.min(MAX_JOB, n * cfg.online.car_minutes);
+  }
+  return Math.min(MAX_JOB, Math.max(30, parseInt(minutes, 10) || cfg.online.car_minutes));
+}
 
 export async function handleBook(request, env, url, ctx, helpers) {
   const { json, clean, sha256 } = helpers;
@@ -31,8 +37,10 @@ export async function handleBook(request, env, url, ctx, helpers) {
   }
   if (path === '/api/book/days' && request.method === 'GET') {
     const cfg = await loadConfig(env);
-    const minutes = Math.min(600, Math.max(30, parseInt(url.searchParams.get('minutes'), 10) || 120));
-    const [days, wx] = await Promise.all([openDays(env, cfg, minutes), forecast()]);
+    const kind = KINDS[url.searchParams.get('kind')] ? url.searchParams.get('kind') : 'auto';
+    const count = parseInt(url.searchParams.get('count'), 10) || 1;
+    const job = { kind, cars: kind === 'auto' ? count : 0, minutes: jobLength(cfg, kind, count, url.searchParams.get('minutes')) };
+    const [days, wx] = await Promise.all([openDays(env, cfg, job), forecast()]);
     for (const d of days) d.wx = wx.days[d.date] || null;
     return json({ days });
   }
@@ -49,6 +57,7 @@ export async function handleBook(request, env, url, ctx, helpers) {
     if (q.error) return json({ error: q.error }, 400);
     const film = FILMS[b.film] ? b.film : null;
     if (!film) return json({ error: 'Pick Carbon or Ceramic' }, 400);
+    const job = { kind: q.kind, cars: q.kind === 'auto' ? q.cars : 0, minutes: jobLength(cfg, q.kind, q.cars, q.minutes) };
 
     const name = clean(b.name, 120);
     const phone = clean(b.phone, 40);
@@ -67,34 +76,35 @@ export async function handleBook(request, env, url, ctx, helpers) {
       if (recent && recent.n >= 3) return json({ error: 'Too many bookings from here. Please call or text (727) 598-TINT.' }, 429);
     }
 
-    // Re-check the window is still open for this job's length (someone may have just taken it).
-    const days = await openDays(env, cfg, q.minutes);
+    // Re-check the start time is still free for this job's length (someone may have just taken it).
+    const days = await openDays(env, cfg, job);
     const day = days.find((d) => d.date === b.date);
-    const win = day && day.windows.find((w) => w.slot === b.slot);
-    if (!win || !win.ok) return json({ error: 'That time just filled up. Please pick another.', refresh: true }, 409);
+    const start = day && day.status === 'open' && day.times.find((t) => t.t === b.start);
+    if (!start) return json({ error: 'That time just filled up. Please pick another.', refresh: true }, 409);
 
     const total = q[film];
-    const status = cfg.online.auto_confirm ? 'confirmed' : 'pending';
-    const service = q.kind === 'auto' ? 'Automotive Tint' : q.kind === 'home' ? 'Residential Tint' : 'Commercial Tint';
-    const price = (q.estimate ? 'est. ' : '') + dollars(total);
+    // Cars book instantly (if he has that on); fleet, home and business are requests he OKs.
+    const status = q.kind === 'auto' && cfg.online.auto_confirm ? 'confirmed' : 'pending';
+    const service = { auto: 'Automotive Tint', home: 'Residential Tint', biz: 'Commercial Tint', fleet: 'Fleet Tint' }[q.kind];
+    const price = q.noPrice ? 'Quote needed' : (q.estimate ? 'est. ' : '') + dollars(total);
     const r = await env.DB.prepare(`INSERT INTO bookings
         (created_at, date, slot, start_time, duration_min, name, phone, address, service, vehicle, price, notes, status,
          email, source, quote_json, ip_hash)
-        VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', ?, ?)`)
-      .bind(new Date().toISOString(), b.date, b.slot, q.minutes, name, phone, address, service, q.summary(film), price,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', ?, ?)`)
+      .bind(new Date().toISOString(), b.date, slotAt(toMin(b.start)), b.start, job.minutes, name, phone, address, service, q.summary(film), price,
         clean(b.notes, 1000), status, email,
         JSON.stringify({ answers: b.answers, film, lines: q.lines.map((l) => ({ desc: l.desc, amount: l[film] })), total, estimate: q.estimate }),
         ipHash)
       .run();
 
-    const when = dayLabel(b.date) + ' · ' + win.label;
+    const when = dayLabel(b.date) + ' · ' + start.label;
     ctx.waitUntil(notifyOwner(env, {
-      title: status === 'pending' ? 'New booking request' : 'New job booked',
+      title: status === 'pending' ? 'New ' + KINDS[q.kind].toLowerCase() + ' request · needs your OK' : 'New job booked',
       body: `${when}\n${KINDS[q.kind]}: ${q.summary(film)}\n${price}`,
       url: '/admin/?booking=' + r.meta.last_row_id,
       tag: 'booking-' + r.meta.last_row_id,
     }));
-    return json({ ok: true, status, when, price, summary: q.summary(film), estimate: q.estimate });
+    return json({ ok: true, status, when, price, summary: q.summary(film), estimate: q.estimate, kind: q.kind });
   }
   return json({ error: 'Not found' }, 404);
 }
@@ -119,49 +129,42 @@ export function clock(min) {
 export function dayLabel(s) {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(s + 'T12:00:00Z'));
 }
-function slotOf(b) {
-  if (b.slot === 'allday') return 'allday';
-  if (b.start_time) {
-    const m = toMin(b.start_time);
-    return m < 12 * 60 ? 'morning' : m < 17 * 60 ? 'afternoon' : 'evening';
-  }
-  return WINDOWS.some((w) => w.slot === b.slot) ? b.slot : 'morning';
+function slotAt(m) { return m < 12 * 60 ? 'morning' : m < 17 * 60 ? 'afternoon' : 'evening'; }
+function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+
+// The time a booking holds: [start, start + length + travel). Old bookings without a start time
+// sit at the start of their arrival window; "all day" holds the whole day.
+function held(cfg, b, open) {
+  const len = Number(b.duration_min) || cfg.online.car_minutes;
+  if (b.slot === 'allday') return [0, 24 * 60];
+  const start = b.start_time ? toMin(b.start_time)
+    : Math.max(open, b.slot === 'afternoon' ? 12 * 60 : b.slot === 'evening' ? 17 * 60 : 0);
+  return [start, start + len + cfg.online.travel_min];
 }
 
-// The day's arrival windows (clipped to his hours), each with whether a job of `minutes` fits.
-// The day is simulated in order: each window's booked jobs (+ travel) push the clock forward, the
-// new job goes after the jobs already in its window, it must arrive before the window ends, and
-// everything still has to finish by closing time. Windows too short for this job are left out.
-export function dayWindows(cfg, date, booked, minutes, now) {
+// Open start times on one day for `job` ({ kind, cars, minutes }).
+// status: open | full | closed | toomany (one-customer day and more cars than it takes)
+export function dayTimes(cfg, date, booked, job, now) {
   const h = cfg.hours[dow(date)];
-  if (!h || !h.open || cfg.days_off.includes(date)) return { status: 'closed', windows: [] };
-  const open = toMin(h.start), close = toMin(h.end);
-  if (booked.some((b) => slotOf(b) === 'allday')) return { status: 'full', windows: [] };
-
-  const wins = WINDOWS.map((w) => ({ ...w, from: Math.max(open, w.from), to: Math.min(close, w.to) }))
-    .filter((w) => w.to - w.from >= 60);
-  const used = (slot) => booked.filter((b) => slotOf(b) === slot).reduce((n, b) => n + (Number(b.duration_min) || 120) + TRAVEL_MIN, 0);
-
-  const windows = [];
-  for (const w of wins) {
-    if (w.from + minutes > close) continue; // can never fit this job
-    let t = open, arrive = null;
-    for (const x of wins) {
-      t = Math.max(t, x.from) + used(x.slot);
-      if (x.slot === w.slot) { arrive = t; t += minutes + TRAVEL_MIN; }
-    }
-    let ok = arrive < w.to && t - TRAVEL_MIN <= close;
-    if (ok && now) {
-      const ahead = (Date.parse(date) - Date.parse(now.date)) / 60000 + w.from - now.minutes;
-      if (ahead < cfg.online.lead_hours * 60) ok = false;
-    }
-    windows.push({ slot: w.slot, label: clock(w.from) + '–' + clock(w.to), ok });
+  if (!h || !h.open || cfg.days_off.includes(date)) return { status: 'closed', times: [] };
+  const open = toMin(h.start), last = toMin(h.end);
+  if (h.one_job) {
+    if (booked.length) return { status: 'full', times: [] };
+    if (job.kind === 'auto' && job.cars > cfg.online.one_job_max_cars) return { status: 'toomany', times: [] };
   }
-  if (!windows.length) return { status: wins.length ? 'full' : 'closed', windows };
-  return { status: windows.some((w) => w.ok) ? 'open' : 'full', windows };
+  const busy = booked.map((b) => held(cfg, b, open));
+  const ahead = now ? (Date.parse(date) - Date.parse(now.date)) / 60000 - now.minutes : Infinity;
+  const times = [];
+  for (let t = open; t <= last; t += STEP_MIN) {
+    if (ahead + t < cfg.online.lead_min) continue;
+    const end = t + job.minutes + cfg.online.travel_min;
+    if (busy.some(([a, z]) => t < z && a < end)) continue;
+    times.push({ t: hhmm(t), label: clock(t) });
+  }
+  return { status: times.length ? 'open' : 'full', times };
 }
 
-async function openDays(env, cfg, minutes) {
+async function openDays(env, cfg, job) {
   const now = localNow();
   const from = now.date, to = addDays(from, cfg.online.days_ahead);
   const { results = [] } = await env.DB.prepare(
@@ -169,8 +172,8 @@ async function openDays(env, cfg, minutes) {
     .bind(from, to).all();
   const out = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const r = dayWindows(cfg, d, results.filter((b) => b.date === d), minutes, now);
-    out.push({ date: d, status: r.status, windows: r.windows });
+    const r = dayTimes(cfg, d, results.filter((b) => b.date === d), job, now);
+    out.push({ date: d, status: r.status, times: r.times });
   }
   return out;
 }

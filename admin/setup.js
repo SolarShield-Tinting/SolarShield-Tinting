@@ -53,12 +53,16 @@
     const onlineBody = `
       <div class="s-toggle"><span>Customers can price + book online</span>
         <button type="button" class="sw ${on.enabled ? 'on' : ''}" data-flip="online.enabled" aria-pressed="${on.enabled}"><i></i></button></div>
-      <div class="s-label">New online bookings</div>
+      <div class="s-label">Car bookings</div>
       <div class="seg s-seg"><button type="button" data-set="online.auto_confirm" data-v="false" class="${!on.auto_confirm ? 'on' : ''}">I OK each one</button>
         <button type="button" data-set="online.auto_confirm" data-v="true" class="${on.auto_confirm ? 'on' : ''}">Book instantly</button></div>
+      <p class="s-hint">Fleet, home and business always come in as requests you OK. They hold their time until you OK or turn them down.</p>
       <div class="s-grid2">
+        <label>Hours per car${hours('online.car_minutes', on.car_minutes)}</label>
+        <label>Travel after each job (min)${pct('online.travel_min', on.travel_min)}</label>
+        <label>Notice needed (min)${pct('online.lead_min', on.lead_min)}</label>
+        <label>Max cars on 1-customer days${pct('online.one_job_max_cars', on.one_job_max_cars)}</label>
         <label>Book up to (days ahead)${pct('online.days_ahead', on.days_ahead)}</label>
-        <label>Notice needed (hours)${pct('online.lead_hours', on.lead_hours)}</label>
       </div>
       <a class="btn-line s-preview" href="/quote?preview" target="_blank" rel="noopener">See the customer page</a>`;
 
@@ -69,11 +73,12 @@
           <button type="button" class="sw small ${h.open ? 'on' : ''}" data-flip="hours.${d}.open" aria-label="${t} open"><i></i></button>
           <b>${t}</b>
           ${timeSel(`hours.${d}.start`, h.start, !h.open)}
-          <span>to</span>
+          <span>last start</span>
           ${timeSel(`hours.${d}.end`, h.end, !h.open)}
+          <button type="button" class="s-one ${h.one_job ? 'on' : ''}" data-flip="hours.${d}.one_job" ${h.open ? '' : 'disabled'} title="Only one customer this day">${h.one_job ? '1 customer' : 'Any number'}</button>
         </div>`;
       }).join('')}</div>
-      <p class="s-hint">Customers pick an arrival window inside these hours: morning (before 12), afternoon (12 to 5), evening (after 5).</p>
+      <p class="s-hint">Customers pick a start time every 30 min, from the first time up to the last start (jobs can run past it). Each car holds your "hours per car", plus travel after the job. <b>1 customer</b> days take one booking with up to your max cars.</p>
       <div class="s-label">Days off</div>
       <div class="s-off"><input type="date" id="off-date"><button type="button" class="btn-line" id="off-add">Add</button></div>
       <div class="s-chips">${c.days_off.length ? c.days_off.map((d) => `<button type="button" class="s-chip" data-off="${d}">${esc(window.SSD.fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }))} ✕</button>`).join('') : '<span class="s-hint">None</span>'}</div>`;
@@ -89,6 +94,7 @@
         ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${x.id === 'removal' ? '<span class="s-varies">Varies per job</span>' : money(`auto.addons.${i}.carbon`, x.carbon) + money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
       </div>
       <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
+      <p class="s-hint">Booking time per car comes from Online booking (hours per car), not this Hours column.</p>
       <p class="s-hint">Every shade shows on every window. Customers get a heads-up when a pick is darker than Florida allows (fronts must be over 28%).</p>`;
 
     const glass = (k) => {

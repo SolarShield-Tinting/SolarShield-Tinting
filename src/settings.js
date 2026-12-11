@@ -5,16 +5,21 @@ export const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 // Owner's prices (sent 2026-12-09). Strip / sunroof / removal are placeholders until he sets them.
 // Online booking stays OFF until he turns it on in SETUP.
+// Booking rules (2026-12-11): every car takes car_minutes, travel_min is added once after each
+// customer, starts are every 30 min from `start` up to `end` (= LAST START, jobs may run past it),
+// customers need lead_min notice. one_job days (weeknights) take a single customer with up to
+// one_job_max_cars cars. auto_confirm = car bookings confirm instantly; fleet, home and business
+// always come in as requests he OKs (they still hold their time).
 export const DEFAULTS = {
-  online: { enabled: false, auto_confirm: false, days_ahead: 21, lead_hours: 18 },
+  online: { enabled: false, auto_confirm: true, days_ahead: 21, lead_min: 45, car_minutes: 120, travel_min: 30, one_job_max_cars: 2 },
   hours: {
-    sun: { open: true, start: '08:00', end: '18:00' },
-    mon: { open: true, start: '08:00', end: '18:00' },
-    tue: { open: true, start: '17:00', end: '20:00' },
-    wed: { open: true, start: '17:00', end: '20:00' },
-    thu: { open: true, start: '17:00', end: '20:00' },
-    fri: { open: true, start: '17:00', end: '20:00' },
-    sat: { open: false, start: '08:00', end: '18:00' },
+    sun: { open: true, start: '08:00', end: '20:00', one_job: false },
+    mon: { open: true, start: '17:30', end: '20:00', one_job: true },
+    tue: { open: true, start: '17:30', end: '20:00', one_job: true },
+    wed: { open: true, start: '17:30', end: '20:00', one_job: true },
+    thu: { open: true, start: '17:30', end: '20:00', one_job: true },
+    fri: { open: true, start: '17:30', end: '20:00', one_job: true },
+    sat: { open: true, start: '08:00', end: '20:00', one_job: false },
   },
   days_off: [],
   auto: {
@@ -74,9 +79,12 @@ export function sanitize(input) {
   const out = {
     online: {
       enabled: on.enabled === true,
-      auto_confirm: on.auto_confirm === true,
+      auto_confirm: on.auto_confirm === undefined ? D.online.auto_confirm : on.auto_confirm === true,
       days_ahead: num(on.days_ahead, D.online.days_ahead, 3, 90),
-      lead_hours: num(on.lead_hours, D.online.lead_hours, 0, 168),
+      lead_min: num(on.lead_min, D.online.lead_min, 0, 10080),
+      car_minutes: num(on.car_minutes, D.online.car_minutes, 30, 600),
+      travel_min: num(on.travel_min, D.online.travel_min, 0, 240),
+      one_job_max_cars: num(on.one_job_max_cars, D.online.one_job_max_cars, 1, 10),
     },
     hours: {},
     days_off: [],
@@ -88,8 +96,9 @@ export function sanitize(input) {
     const h = (i.hours || {})[d] || {}; const dh = D.hours[d];
     let start = TIME.test(h.start) ? h.start : dh.start;
     let end = TIME.test(h.end) ? h.end : dh.end;
-    if (end <= start) end = dh.end > start ? dh.end : '23:59';
-    out.hours[d] = { open: h.open === undefined ? dh.open : h.open === true, start, end };
+    if (end < start) end = start;   // end = last start time, may equal the first
+    out.hours[d] = { open: h.open === undefined ? dh.open : h.open === true, start, end,
+      one_job: h.one_job === undefined ? dh.one_job : h.one_job === true };
   }
   out.days_off = [...new Set((Array.isArray(i.days_off) ? i.days_off : []).filter((s) => DATE.test(s)))].sort().slice(-200);
 
@@ -141,6 +150,8 @@ export async function loadHome(env) {
 
 // The bit the public quote page may see (no hours detail needed, no home base ever).
 export function publicConfig(cfg) {
-  return { online: { enabled: cfg.online.enabled, auto_confirm: cfg.online.auto_confirm, days_ahead: cfg.online.days_ahead },
+  const o = cfg.online;
+  return { online: { enabled: o.enabled, auto_confirm: o.auto_confirm, days_ahead: o.days_ahead,
+      car_minutes: o.car_minutes, one_job_max_cars: o.one_job_max_cars },
     auto: cfg.auto, home: cfg.home, biz: cfg.biz };
 }
