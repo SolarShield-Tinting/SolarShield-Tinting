@@ -595,7 +595,12 @@
   $('view-toggle').addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v);
   });
-  $('today-btn').addEventListener('click', () => { state.anchor = todayStr(); loadBookings().catch(() => {}); });
+  // Today: back to the week starting today (from any view or week), then open today's plan so it visibly does something
+  $('today-btn').addEventListener('click', () => {
+    state.anchor = todayStr();
+    if (state.view !== 'week') setView('week'); else loadBookings().catch(() => {});
+    if (window.SSD.openRoute) window.SSD.openRoute(state.anchor);
+  });
   $('prev').addEventListener('click', () => step(-1));
   $('next').addEventListener('click', () => step(1));
   function step(dir) {
