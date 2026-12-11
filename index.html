@@ -180,6 +180,7 @@
       scrollbar-width: none;
     }
     .reviews-track { scrollbar-width: none; }
+    .reviews-track figure[hidden] { display: none; }
     .reviews-track::-webkit-scrollbar { display: none; }
     #gallery-dots button { position: relative; }
     #gallery-dots button::after { content: ""; position: absolute; inset: -14px -3px; }
@@ -372,8 +373,7 @@
             </div>
           </div>
         </div>
-        <div class="flex gap-3">
-          <a href="https://share.google/gn8Lawacs1sofF1wk" target="_blank" rel="noopener" class="flex-1 md:flex-none inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg border border-white/25 hover:border-white/50 font-racing font-bold text-base tracking-wide transition-colors">READ ALL ON GOOGLE</a>
+        <div class="flex gap-3">
           <a href="https://g.page/r/CRXuQEIRATEkEBE/review" target="_blank" rel="noopener" class="flex-1 md:flex-none inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-black font-racing font-bold text-base tracking-wide transition-colors">LEAVE A REVIEW</a>
         </div>
       </div>
@@ -418,6 +418,35 @@
       </div>
       <!-- REVIEWS:END -->
       <p class="md:hidden mt-3 font-racing text-sm tracking-widest text-blue-200/70 uppercase" aria-hidden="true">Swipe for more &rarr;</p>
+      <div class="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+        <button type="button" id="rvMore" hidden class="min-h-[44px] px-6 rounded-lg border border-white/25 hover:border-white/50 font-racing font-bold text-base tracking-wide transition-colors">SHOW MORE REVIEWS</button>
+        <a href="https://share.google/gn8Lawacs1sofF1wk" target="_blank" rel="noopener" class="text-sm text-blue-200/80 hover:text-white underline underline-offset-4">See every review on Google &rsaquo;</a>
+      </div>
+      <script>
+        (() => {
+          // More saved reviews open right here (Google only shares 5 at a time, so the site keeps every one it has seen)
+          const extra = document.querySelectorAll('#reviews figure[data-extra]');
+          const more = document.getElementById('rvMore');
+          if (extra.length) {
+            more.textContent = 'SHOW ' + extra.length + ' MORE REVIEW' + (extra.length > 1 ? 'S' : '');
+            more.hidden = false;
+            more.onclick = () => { extra.forEach((f) => { f.hidden = false; addReadMore(f); }); more.hidden = true; };
+          }
+          // Long reviews: "Read more" opens the full text in the card
+          function addReadMore(fig) {
+            const q = fig.querySelector('blockquote');
+            if (!q || q.dataset.rm || q.scrollHeight <= q.clientHeight + 2) return;
+            q.dataset.rm = '1';
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'self-start mx-5 mt-2 text-sm font-bold text-brand-yellow hover:underline';
+            b.textContent = 'Read more';
+            b.onclick = () => { const open = q.classList.toggle('line-clamp-6'); b.textContent = open ? 'Read more' : 'Show less'; };
+            q.after(b);
+          }
+          document.querySelectorAll('#reviews figure:not([hidden])').forEach(addReadMore);
+        })();
+      </script>
     </div>
   </section>
 
