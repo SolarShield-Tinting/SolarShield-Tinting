@@ -66,6 +66,12 @@
     .stepper { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; }
     .stepper b { font-weight: 600; font-size: 15px; }
     .stepper small { display: block; color: var(--mute); font-size: 12px; }
+    .stepper .dim { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+    .stepper .wh { display: flex; align-items: center; gap: 6px; }
+    .stepper .wh input { width: 58px; font: inherit; font-size: 17px; text-align: center; color: var(--text, #fff); background: #000; border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 4px; }
+    .stepper .wh .dim { display: inline; margin: 0; }
+    .stepper .wh .x { margin-left: 2px; width: 34px; height: 34px; border: 0; background: transparent; color: var(--mute); font-size: 22px; }
+    #sqtotal { font-size: 14px; color: var(--text, #fff); margin-top: 12px; }
     .ctl { display: flex; align-items: center; gap: 4px; }
     .ctl button { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: #000; font-size: 24px; line-height: 1; }
     .ctl output { width: 38px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 26px; }

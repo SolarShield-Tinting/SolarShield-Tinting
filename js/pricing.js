@@ -119,20 +119,41 @@ function autoQuote(c, a, fl) {
   ].filter(Boolean).join(' · '), 'auto', fl);
 }
 
+// Residential / commercial: priced per square foot. Customers tap preset sizes (a.counts) and/or type
+// their own width x height in inches (a.custom). Time = sq ft x his minutes per sq ft.
+export const MAX_CUSTOM = 20;
+export const sqft = (w, h) => (w * h) / 144;
+const fmtSq = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
+const rateLine = (c, fl, area) => Object.fromEntries(fl.map((f) => [f.id, Math.round(area * (Number(c.per_sqft[f.id]) || 0))]));
+export function cleanCustom(list) {
+  return (Array.isArray(list) ? list : []).slice(0, MAX_CUSTOM).map((x) => ({
+    w: Math.max(0, Math.min(240, Math.round(Number(x && x.w) || 0))),
+    h: Math.max(0, Math.min(240, Math.round(Number(x && x.h) || 0))),
+    n: Math.max(0, Math.min(200, parseInt(x && x.n, 10) || 0)),
+  })).filter((x) => x.w >= 6 && x.h >= 6 && x.n > 0);
+}
+
 function glassQuote(c, a, fl) {
   const counts = a.counts && typeof a.counts === 'object' ? a.counts : {};
   const lines = [];
-  let windows = 0, minutes = 0;
+  let windows = 0, area = 0;
   const parts = [];
   for (const s of c.sizes) {
     const n = Math.max(0, Math.min(200, parseInt(counts[s.id], 10) || 0));
     if (!n) continue;
-    windows += n;
-    minutes += n * s.minutes;
-    lines.push({ desc: n + ' × ' + s.name, ...pick(s, fl, n) });
+    const sq = n * sqft(s.w, s.h);
+    windows += n; area += sq;
+    lines.push({ desc: n + ' × ' + s.name + ' (' + fmtSq(sq) + ' sq ft)', ...rateLine(c, fl, sq) });
     parts.push(n + ' ' + s.short);
   }
+  for (const x of cleanCustom(a.custom)) {
+    const sq = x.n * sqft(x.w, x.h);
+    windows += x.n; area += sq;
+    lines.push({ desc: x.n + ' × ' + x.w + '" × ' + x.h + '" window (' + fmtSq(sq) + ' sq ft)', ...rateLine(c, fl, sq) });
+    parts.push(x.n + ' at ' + x.w + '×' + x.h + '"');
+  }
   if (!windows) return { error: 'Add at least one window' };
+  let minutes = area * c.min_per_sqft;
 
   const stories = [1, 2, 3].includes(Number(a.stories)) ? Number(a.stories) : 1;
   const storyPct = stories === 3 ? c.story3_pct : stories === 2 ? c.story2_pct : 0;
@@ -153,13 +174,14 @@ function glassQuote(c, a, fl) {
     lines.push({ desc: 'Job minimum', ...Object.fromEntries(fl.map((f) => [f.id, Math.max(0, c.minimum - sub[f.id])])) });
   }
   const place = KINDS[a.kind];
-  return finish(lines, minutes, true, (film) => [
-    place + ': ' + windows + ' window' + (windows === 1 ? '' : 's') + ' (' + parts.join(', ') + ')',
+  const q = finish(lines, minutes, true, (film) => [
+    place + ': ' + windows + ' window' + (windows === 1 ? '' : 's') + ', ' + fmtSq(area) + ' sq ft (' + parts.join(', ') + ')',
     filmName(fl, film),
     stories > 1 ? (stories === 3 ? '3+ stories' : '2 stories') : '',
     a.removal ? 'remove old film' : '',
     a.after_hours ? 'after hours' : '',
   ].filter(Boolean).join(' · '), a.kind, fl);
+  return { ...q, sqft: Math.round(area * 10) / 10, windows };
 }
 
 function finish(lines, minutes, estimate, summary, kind, fl) {

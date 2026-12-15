@@ -49,20 +49,25 @@ export const DEFAULTS = {
     ],
     shades: [5, 15, 30, 50, 70],
   },
+  // Residential + commercial are priced per square foot (2026-12-15): per_sqft = one $ rate per film.
+  // sizes = preset windows customers can tap (width x height in inches); they can also type their own.
+  // Old saves (a price per window) carry over as that size's price / its sq ft, from the standard size.
   home: {
     sizes: [
-      { id: 'small', short: 'small', name: 'Small window (bath, door glass)', carbon: 30, ceramic: 45, minutes: 15 },
-      { id: 'standard', short: 'standard', name: 'Standard window', carbon: 45, ceramic: 70, minutes: 20 },
-      { id: 'large', short: 'large', name: 'Large / picture / slider', carbon: 90, ceramic: 140, minutes: 35 },
+      { id: 'small', short: 'small', name: 'Small window (bath, door glass)', w: 24, h: 36 },
+      { id: 'standard', short: 'standard', name: 'Standard window', w: 36, h: 48 },
+      { id: 'large', short: 'large', name: 'Large / picture / slider', w: 72, h: 60 },
     ],
+    per_sqft: { carbon: 3.75, ceramic: 5.83 }, min_per_sqft: 1.7,
     story2_pct: 10, story3_pct: 20, removal: 15, after_hours_pct: 0, minimum: 200,
   },
   biz: {
     sizes: [
-      { id: 'standard', short: 'standard', name: 'Standard window', carbon: 50, ceramic: 75, minutes: 20 },
-      { id: 'large', short: 'large', name: 'Large window', carbon: 95, ceramic: 150, minutes: 35 },
-      { id: 'storefront', short: 'storefront', name: 'Storefront / door panel', carbon: 120, ceramic: 180, minutes: 40 },
+      { id: 'standard', short: 'standard', name: 'Standard window', w: 36, h: 48 },
+      { id: 'large', short: 'large', name: 'Large window', w: 60, h: 72 },
+      { id: 'storefront', short: 'storefront', name: 'Storefront / door panel', w: 48, h: 96 },
     ],
+    per_sqft: { carbon: 4.17, ceramic: 6.25 }, min_per_sqft: 1.7,
     story2_pct: 10, story3_pct: 25, removal: 15, after_hours_pct: 15, minimum: 300,
   },
 };
@@ -79,6 +84,11 @@ function text(v, def, max) {
   return s || def;
 }
 const price = (v, def) => num(v, def, 0, 50000);
+function dec(v, def, min, max) {
+  const n = Math.round(Number(v) * 100) / 100;
+  return v != null && v !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+}
+const cents = (v, def) => dec(v, def, 0, 1000);
 const mins = (v, def) => num(v, def, 5, 600);
 
 function films(list) {
@@ -155,10 +165,24 @@ export function sanitize(input) {
     const g = i[k] || {}; const dg = D[k];
     const gf = films(g.films);
     out[k].films = gf;
+    const saved = (id) => (Array.isArray(g.sizes) ? g.sizes : []).find((x) => x && x.id === id) || {};
     out[k].sizes = dg.sizes.map((ds) => {
-      const v = (Array.isArray(g.sizes) ? g.sizes : []).find((x) => x && x.id === ds.id) || {};
-      return { id: ds.id, short: ds.short, name: text(v.name, ds.name, 40), ...prices(v, ds, gf), minutes: mins(v.minutes, ds.minutes) };
+      const v = saved(ds.id);
+      return { id: ds.id, short: ds.short, name: text(v.name, ds.name, 40),
+        w: num(v.w, ds.w, 6, 240), h: num(v.h, ds.h, 6, 240) };
     });
+    // $ per sq ft per film; an old save's per-window price becomes a rate via the standard size
+    const rates = g.per_sqft && typeof g.per_sqft === 'object' ? g.per_sqft : {};
+    const std = dg.sizes.find((x) => x.id === 'standard');
+    const legacy = saved('standard');
+    const top = Math.max(...Object.values(dg.per_sqft));
+    out[k].per_sqft = {};
+    for (const f of gf) {
+      let r = rates[f.id];
+      if (r == null && legacy[f.id] != null) r = Number(legacy[f.id]) / (std.w * std.h / 144);
+      out[k].per_sqft[f.id] = cents(r, dg.per_sqft[f.id] ?? top);
+    }
+    out[k].min_per_sqft = dec(g.min_per_sqft, dg.min_per_sqft, 0.1, 30);
     out[k].story2_pct = num(g.story2_pct, dg.story2_pct, 0, 200);
     out[k].story3_pct = num(g.story3_pct, dg.story3_pct, 0, 200);
     out[k].removal = price(g.removal, dg.removal);

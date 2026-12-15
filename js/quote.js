@@ -1,6 +1,6 @@
 // SolarShield instant price + booking. One question per screen, phone first.
 // Prices come from the owner's SETUP; the server re-prices the booking on its own.
-import { quote, darkerThanLegal, NO_SHADE, dollars, MAX_CARS, MAX_FLEET, filmsFor, filmName } from './pricing.js';
+import { quote, darkerThanLegal, NO_SHADE, dollars, MAX_CARS, MAX_FLEET, filmsFor, filmName, sqft, cleanCustom, MAX_CUSTOM } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +10,7 @@ const S = {
   cfg: null, step: 'kind',
   kind: null, vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {},
   cars: [], // cars already set up when booking more than one (the one on screen is not in here)
-  counts: {}, stories: 1, removal: false, after_hours: false,
+  counts: {}, custom: [], stories: 1, removal: false, after_hours: false,
   fleet: { vehicles: 0, windows: 0 },
   film: null, days: null, daysFor: '', date: null, time: null,
   contact: { name: '', phone: '', address: '', email: '', notes: '' },
@@ -58,7 +58,7 @@ const thisCar = () => ({ vehicle: S.vehicle, coverage: S.coverage, addons: S.add
 function answers() {
   if (S.kind === 'auto') return { kind: 'auto', cars: [...S.cars, thisCar()] };
   if (S.kind === 'fleet') return { kind: 'fleet', vehicles: S.fleet.vehicles, windows: S.fleet.windows };
-  return { kind: S.kind, counts: S.counts, stories: S.stories, removal: S.removal, after_hours: S.after_hours };
+  return { kind: S.kind, counts: S.counts, custom: cleanCustom(S.custom), stories: S.stories, removal: S.removal, after_hours: S.after_hours };
 }
 function newCar() {
   Object.assign(S, { vehicle: null, coverage: 'full', addons: [], front_shade: null, back_shade: null, addon_shades: {} });
@@ -162,19 +162,40 @@ const screens = {
 
   glass() {
     const c = S.cfg[S.kind];
-    const total = c.sizes.reduce((n, s) => n + (S.counts[s.id] || 0), 0);
+    const area = () => c.sizes.reduce((n, s) => n + (S.counts[s.id] || 0) * sqft(s.w, s.h), 0)
+      + cleanCustom(S.custom).reduce((n, x) => n + x.n * sqft(x.w, x.h), 0);
+    const count = () => c.sizes.reduce((n, s) => n + (S.counts[s.id] || 0), 0) + cleanCustom(S.custom).reduce((n, x) => n + x.n, 0);
+    const sq = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
+    const totalLine = () => count() ? `<b>${count()}</b> window${count() === 1 ? '' : 's'} · <b>${sq(area())}</b> sq ft` : 'No windows yet';
+    const ctl = (attr, n) => `<div class="ctl"><button type="button" data-d="-1" ${attr} aria-label="Fewer">−</button><output>${n}</output><button type="button" data-d="1" ${attr} aria-label="More">+</button></div>`;
     return {
-      html: `<div class="kicker">STEP 1 · WINDOWS</div><h1>How many windows?</h1>
-        <p class="sub">A rough count is fine. We measure on site.</p>
-        <div class="steppers">${c.sizes.map((s) => `<div class="stepper"><div><b>${esc(s.name)}</b></div>
-          <div class="ctl"><button type="button" data-d="-1" data-id="${esc(s.id)}" aria-label="Fewer">−</button><output>${S.counts[s.id] || 0}</output><button type="button" data-d="1" data-id="${esc(s.id)}" aria-label="More">+</button></div></div>`).join('')}</div>`,
-      ok: total > 0,
+      html: `<div class="kicker">STEP 1 · WINDOWS</div><h1>Your windows</h1>
+        <p class="sub">Priced by the square foot. Tap the closest size, or add your own. We measure on site.</p>
+        <div class="steppers">${c.sizes.map((s) => `<div class="stepper"><div><b>${esc(s.name)}</b><span class="dim">about ${s.w}" × ${s.h}" · ${sq(sqft(s.w, s.h))} sq ft</span></div>
+          ${ctl(`data-id="${esc(s.id)}"`, S.counts[s.id] || 0)}</div>`).join('')}
+        ${S.custom.map((x, i) => `<div class="stepper"><div class="wh">
+            <input inputmode="numeric" maxlength="3" data-cw="${i}" value="${x.w || ''}" placeholder="W" aria-label="Width in inches">×<input inputmode="numeric" maxlength="3" data-ch="${i}" value="${x.h || ''}" placeholder="H" aria-label="Height in inches"><span class="dim">in</span>
+            <button type="button" class="x" data-cx="${i}" aria-label="Remove this size">&times;</button></div>
+          ${ctl(`data-ci="${i}"`, x.n)}</div>`).join('')}</div>
+        ${S.custom.length < MAX_CUSTOM ? '<button type="button" class="addcar" id="addsize">+ Add your own size (inches)</button>' : ''}
+        <p class="note" id="sqtotal">${totalLine()}</p>`,
+      ok: count() > 0,
       wire(root) {
         root.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => {
-          const id = b.dataset.id;
-          S.counts[id] = Math.max(0, Math.min(200, (S.counts[id] || 0) + Number(b.dataset.d)));
-          S.days = null; render();
+          const d = Number(b.dataset.d);
+          if (b.dataset.id) S.counts[b.dataset.id] = Math.max(0, Math.min(200, (S.counts[b.dataset.id] || 0) + d));
+          else { const x = S.custom[Number(b.dataset.ci)]; x.n = Math.max(0, Math.min(200, x.n + d)); }
+          S.days = null; render(true);
         });
+        const live = () => { $('sqtotal').innerHTML = totalLine(); $('next').disabled = count() === 0; S.days = null; };
+        root.querySelectorAll('[data-cw],[data-ch]').forEach((inp) => inp.addEventListener('input', () => {
+          const x = S.custom[Number(inp.dataset.cw ?? inp.dataset.ch)];
+          x[inp.dataset.cw != null ? 'w' : 'h'] = Number(inp.value.replace(/\D/g, '')) || 0;
+          live();
+        }));
+        root.querySelectorAll('[data-cx]').forEach((b) => b.onclick = () => { S.custom.splice(Number(b.dataset.cx), 1); S.days = null; render(true); });
+        const add = root.querySelector('#addsize');
+        if (add) add.onclick = () => { S.custom.push({ w: 0, h: 0, n: 1 }); render(true); const ins = root.querySelectorAll('[data-cw]'); ins[ins.length - 1]?.focus(); };
       },
     };
   },
@@ -237,7 +258,7 @@ const screens = {
       html: `<div class="kicker">YOUR PRICE${carCount() > 1 ? ' · ' + carCount() + ' CARS' : ''}</div><h1>${q.estimate ? 'Your estimate' : 'Your price'}</h1>
         ${carCount() > 1 ? `<div class="cars">${[...S.cars, thisCar()].map((c, i) => `<div class="car"><span><b>Car ${i + 1}</b> · ${esc(carName(c))}</span>${i < S.cars.length ? `<button type="button" data-rm="${i}" aria-label="Remove car ${i + 1}">&times;</button>` : ''}</div>`).join('')}</div>` : ''}
         ${filmCards(q)}
-        ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
+        ${q.estimate ? '<p class="est">Estimate from your window sizes. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
         <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}</table></details>
         ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We&rsquo;ll confirm it with you before we start.</p>' : ''}
         ${S.kind === 'auto' ? `<div class="warranty">${ICON.shield}<span>Lifetime warranty for as long as you own the vehicle.</span></div>` : ''}
@@ -358,7 +379,7 @@ function carName(c) {
   const v = S.cfg.auto.vehicles.find((x) => x.id === c.vehicle);
   return (v ? v.name : 'Vehicle') + (c.coverage === 'fronts' ? ', 2 front doors' : '');
 }
-// Same length the server holds: cars x time per car (fleet too), home/business from the window count.
+// Same length the server holds: cars x time per car (fleet too), residential/commercial from the sq ft.
 function jobMinutes(q) { return q.kind === 'auto' ? carCount() * S.cfg.online.car_minutes : q.minutes; }
 function daysKey(q) {
   const count = q.kind === 'fleet' ? S.fleet.vehicles : carCount();

@@ -493,3 +493,5 @@ button.day-head { background: transparent; border: 0; border-bottom: 2px solid v
 .s-x:disabled { opacity: .3; }
 .s-perk { font-size: 14px !important; padding: 6px 8px !important; }
 .s-addfilm { margin-top: 8px; font-size: 15px; }
+.s-th.s-sz, .s-tr.s-sz { grid-template-columns: minmax(0, 1fr) 56px 56px 48px; }
+.s-sq { text-align: center; color: var(--mute); }

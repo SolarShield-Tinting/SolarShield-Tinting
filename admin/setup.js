@@ -48,11 +48,12 @@
   // ---- films: each category (vehicle / residential / commercial) has its own list, 1-4 films.
   // Every price row has one price per film, under the film's id.
   const MAX_FILMS = 4;
-  const rowsOf = (k) => (k === 'auto' ? [...cfg.auto.vehicles, cfg.auto.fronts_only, ...cfg.auto.addons] : cfg[k].sizes);
+  const rowsOf = (k) => (k === 'auto' ? [...cfg.auto.vehicles, cfg.auto.fronts_only, ...cfg.auto.addons] : [cfg[k].per_sqft]);
   const cols = (k) => `style="grid-template-columns:minmax(0,1fr) repeat(${cfg[k].films.length},${cfg[k].films.length > 2 ? 56 : 64}px) 52px"`;
-  const filmHead = (k, first) => `<div class="s-th" ${cols(k)}><span>${first}</span>${cfg[k].films.map((f) => `<span>${esc(f.name)}</span>`).join('')}<span>Hours</span></div>`;
+  const filmHead = (k, first, hrs = true) => `<div class="s-th" ${cols(k)}><span>${first}</span>${cfg[k].films.map((f) => `<span>${esc(f.name)}</span>`).join('')}<span>${hrs ? 'Hours' : ''}</span></div>`;
   const filmPrices = (k, path, row) => cfg[k].films.map((f) => money(`${path}.${f.id}`, row[f.id] ?? 0)).join('');
   const filmNames = (k) => cfg[k].films.map((f) => f.name).join(' / ');
+  const sqNames = (k) => cfg[k].films.map((f) => f.name + ' $' + cfg[k].per_sqft[f.id]).join(' · ') + ' /sq ft';
   function filmEditor(k) {
     const fl = cfg[k].films;
     return `<div class="s-label">Films offered</div>
@@ -141,15 +142,21 @@
     const glass = (k) => {
       const g = c[k];
       return `${filmEditor(k)}
-      <div class="s-label">Prices</div>
-      <div class="s-table">${filmHead(k, 'Per window')}
-        ${g.sizes.map((s, i) => `<div class="s-tr" ${cols(k)}>${name(`${k}.sizes.${i}.name`, s.name)}${filmPrices(k, `${k}.sizes.${i}`, s)}${hours(`${k}.sizes.${i}.minutes`, s.minutes)}</div>`).join('')}
+      <div class="s-label">Price per square foot</div>
+      <div class="s-table">${filmHead(k, '', false)}
+        <div class="s-tr" ${cols(k)}><span class="s-fixed">$ / sq ft</span>${filmPrices(k, `${k}.per_sqft`, g.per_sqft)}<span></span></div>
       </div>
+      <div class="s-label">Window sizes customers can tap</div>
+      <div class="s-table"><div class="s-th s-sz"><span></span><span>W in</span><span>H in</span><span>Sq ft</span></div>
+        ${g.sizes.map((s, i) => `<div class="s-tr s-sz">${name(`${k}.sizes.${i}.name`, s.name)}${pct(`${k}.sizes.${i}.w`, s.w)}${pct(`${k}.sizes.${i}.h`, s.h)}<span class="s-fixed s-sq">${Math.round(s.w * s.h / 144 * 10) / 10}</span></div>`).join('')}
+      </div>
+      <p class="s-hint">Customers can also type their own width × height. Price = sq ft × your rate for the film they pick.</p>
       <div class="s-grid2">
         <label>2 stories (+%)${pct(`${k}.story2_pct`, g.story2_pct)}</label>
         <label>3+ stories (+%)${pct(`${k}.story3_pct`, g.story3_pct)}</label>
         <label>Old film removal ($ / window)${money(`${k}.removal`, g.removal)}</label>
         <label>Job minimum ($)${money(`${k}.minimum`, g.minimum)}</label>
+        <label>Minutes per sq ft (for booking)<input class="s-num" inputmode="decimal" data-path="${k}.min_per_sqft" data-kind="money" value="${esc(g.min_per_sqft)}"></label>
         ${k === 'biz' ? `<label>After hours (+%)${pct('biz.after_hours_pct', g.after_hours_pct)}</label>` : ''}
       </div>
       <p class="s-hint">Customers see these as an estimate; you confirm the final price on site.</p>`;
@@ -168,8 +175,8 @@
         ${section('online', 'ONLINE BOOKING', on.enabled ? (on.auto_confirm ? 'On · books instantly' : 'On · you OK each one') : 'Off', onlineBody)}
         ${section('hours', 'HOURS + DAYS OFF', esc(openDays), hoursBody)}
         ${section('auto', 'VEHICLE PRICES', esc(filmNames('auto')), autoBody)}
-        ${section('home', 'RESIDENTIAL PRICES', esc(filmNames('home')), glass('home'))}
-        ${section('biz', 'COMMERCIAL PRICES', esc(filmNames('biz')), glass('biz'))}
+        ${section('home', 'RESIDENTIAL PRICES', esc(sqNames('home')), glass('home'))}
+        ${section('biz', 'COMMERCIAL PRICES', esc(sqNames('biz')), glass('biz'))}
         ${section('route', 'ROUTE START', home.address ? (home.lat != null ? 'Set' : 'Address not found on map') : 'Not set',
           `<label class="s-wide">Where your day starts (home or shop). Never shown to customers.<input id="home-addr" value="${esc(homeDraft ?? home.address ?? '')}" placeholder="Street, city"></label>
            ${home.address && home.lat == null ? '<p class="s-hint warn">Couldn\'t find that on the map. Try adding the city and ZIP.</p>' : ''}`)}
