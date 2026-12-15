@@ -483,3 +483,13 @@ button.day-head { background: transparent; border: 0; border-bottom: 2px solid v
 .ag-free.today .ag-date { color: var(--yellow); }
 .ag-free.past { opacity: .5; }
 .ag-plus { margin-left: auto; color: var(--mute); font-size: 15px; font-weight: 600; }
+
+/* setup: film editor (2026-12-15) */
+.s-films { display: flex; flex-direction: column; gap: 8px; }
+.s-film { background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.s-film-top { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 6px; align-items: center; }
+.s-film .s-one { grid-column: auto; justify-self: auto; }
+.s-x { width: 40px; height: 38px; border: 1px solid var(--line); background: transparent; color: var(--mute); border-radius: 6px; font-size: 22px; line-height: 1; }
+.s-x:disabled { opacity: .3; }
+.s-perk { font-size: 14px !important; padding: 6px 8px !important; }
+.s-addfilm { margin-top: 8px; font-size: 15px; }

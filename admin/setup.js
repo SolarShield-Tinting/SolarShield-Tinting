@@ -45,6 +45,45 @@
   const hours = (path, v) => `<input class="s-num" inputmode="decimal" data-path="${path}" data-kind="hours" value="${esc(hrs(v))}">`;
   const name = (path, v) => `<input class="s-name" data-path="${path}" data-kind="text" maxlength="40" value="${esc(v)}">`;
 
+  // ---- films: each category (vehicle / residential / commercial) has its own list, 1-4 films.
+  // Every price row has one price per film, under the film's id.
+  const MAX_FILMS = 4;
+  const rowsOf = (k) => (k === 'auto' ? [...cfg.auto.vehicles, cfg.auto.fronts_only, ...cfg.auto.addons] : cfg[k].sizes);
+  const cols = (k) => `style="grid-template-columns:minmax(0,1fr) repeat(${cfg[k].films.length},${cfg[k].films.length > 2 ? 56 : 64}px) 52px"`;
+  const filmHead = (k, first) => `<div class="s-th" ${cols(k)}><span>${first}</span>${cfg[k].films.map((f) => `<span>${esc(f.name)}</span>`).join('')}<span>Hours</span></div>`;
+  const filmPrices = (k, path, row) => cfg[k].films.map((f) => money(`${path}.${f.id}`, row[f.id] ?? 0)).join('');
+  const filmNames = (k) => cfg[k].films.map((f) => f.name).join(' / ');
+  function filmEditor(k) {
+    const fl = cfg[k].films;
+    return `<div class="s-label">Films offered</div>
+      <div class="s-films">${fl.map((f, i) => `<div class="s-film">
+        <div class="s-film-top">
+          <input class="s-name" data-path="${k}.films.${i}.name" data-kind="text" maxlength="24" value="${esc(f.name)}" aria-label="Film name">
+          <button type="button" class="s-one ${f.best ? 'on' : ''}" data-best="${k}:${i}" title="Shows a BEST tag">${f.best ? '★ Best' : 'Best?'}</button>
+          <button type="button" class="s-x" data-rmfilm="${k}:${i}" ${fl.length < 2 ? 'disabled' : ''} aria-label="Remove ${esc(f.name)}">&times;</button>
+        </div>
+        ${[0, 1, 2].map((j) => `<input class="s-perk" data-path="${k}.films.${i}.perks.${j}" data-kind="text" maxlength="50" placeholder="Selling point ${j + 1}" value="${esc((f.perks || [])[j] || '')}">`).join('')}
+      </div>`).join('')}</div>
+      ${fl.length < MAX_FILMS ? `<button type="button" class="btn-line s-addfilm" data-addfilm="${k}">+ Add a film</button>` : ''}
+      <p class="s-hint">Customers see these films, their selling points and a price for each. Up to ${MAX_FILMS}.${k === 'auto' ? ' Fleet requests use these films too.' : ''}</p>`;
+  }
+  function addFilm(k) {
+    const fl = cfg[k].films;
+    if (fl.length >= MAX_FILMS) return;
+    let id;
+    do { id = 'f_' + Math.random().toString(36).slice(2, 8); } while (fl.some((f) => f.id === id) || id.length < 6);
+    fl.push({ id, name: 'New film', perks: [], best: false });
+    // start each row at its highest current price; he types the real ones
+    for (const r of rowsOf(k)) r[id] = Math.max(0, ...fl.filter((f) => f.id !== id).map((f) => Number(r[f.id]) || 0));
+  }
+  function removeFilm(k, i) {
+    const fl = cfg[k].films;
+    if (fl.length < 2) return;
+    if (!confirm(`Remove ${fl[i].name}? Its prices go too.`)) return;
+    const [gone] = fl.splice(i, 1);
+    for (const r of rowsOf(k)) delete r[gone.id];
+  }
+
   function render() {
     const c = cfg;
     const on = c.online;
@@ -56,7 +95,7 @@
       <div class="s-label">Car bookings</div>
       <div class="seg s-seg"><button type="button" data-set="online.auto_confirm" data-v="false" class="${!on.auto_confirm ? 'on' : ''}">I OK each one</button>
         <button type="button" data-set="online.auto_confirm" data-v="true" class="${on.auto_confirm ? 'on' : ''}">Book instantly</button></div>
-      <p class="s-hint">Fleet, home and business always come in as requests you OK. They hold their time until you OK or turn them down.</p>
+      <p class="s-hint">Fleet, residential and commercial always come in as requests you OK. They hold their time until you OK or turn them down.</p>
       <div class="s-grid2">
         <label>Hours per car${hours('online.car_minutes', on.car_minutes)}</label>
         <label>Travel after each job (min)${pct('online.travel_min', on.travel_min)}</label>
@@ -85,13 +124,15 @@
 
     const a = c.auto;
     const autoBody = `
-      <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
-        ${a.vehicles.map((v, i) => `<div class="s-tr">${name(`auto.vehicles.${i}.name`, v.name)}${money(`auto.vehicles.${i}.carbon`, v.carbon)}${money(`auto.vehicles.${i}.ceramic`, v.ceramic)}${hours(`auto.vehicles.${i}.minutes`, v.minutes)}</div>`).join('')}
-        <div class="s-tr"><span class="s-fixed">2 front doors only</span>${money('auto.fronts_only.carbon', a.fronts_only.carbon)}${money('auto.fronts_only.ceramic', a.fronts_only.ceramic)}${hours('auto.fronts_only.minutes', a.fronts_only.minutes)}</div>
+      ${filmEditor('auto')}
+      <div class="s-label">Prices</div>
+      <div class="s-table">${filmHead('auto', '')}
+        ${a.vehicles.map((v, i) => `<div class="s-tr" ${cols('auto')}>${name(`auto.vehicles.${i}.name`, v.name)}${filmPrices('auto', `auto.vehicles.${i}`, v)}${hours(`auto.vehicles.${i}.minutes`, v.minutes)}</div>`).join('')}
+        <div class="s-tr" ${cols('auto')}><span class="s-fixed">2 front doors only</span>${filmPrices('auto', 'auto.fronts_only', a.fronts_only)}${hours('auto.fronts_only.minutes', a.fronts_only.minutes)}</div>
       </div>
       <div class="s-label">Add-ons</div>
-      <div class="s-table"><div class="s-th"><span></span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
-        ${a.addons.map((x, i) => `<div class="s-tr">${name(`auto.addons.${i}.name`, x.name)}${x.id === 'removal' ? '<span class="s-varies">Varies per job</span>' : money(`auto.addons.${i}.carbon`, x.carbon) + money(`auto.addons.${i}.ceramic`, x.ceramic)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
+      <div class="s-table">${filmHead('auto', '')}
+        ${a.addons.map((x, i) => `<div class="s-tr" ${cols('auto')}>${name(`auto.addons.${i}.name`, x.name)}${x.id === 'removal' ? `<span class="s-varies" style="grid-column:span ${a.films.length}">Varies per job</span>` : filmPrices('auto', `auto.addons.${i}`, x)}${hours(`auto.addons.${i}.minutes`, x.minutes)}</div>`).join('')}
       </div>
       <label class="s-wide">Shades offered (%)<input data-path="auto.shades" data-kind="list" value="${esc(a.shades.join(', '))}"></label>
       <p class="s-hint">Booking time per car comes from Online booking (hours per car), not this Hours column.</p>
@@ -99,8 +140,10 @@
 
     const glass = (k) => {
       const g = c[k];
-      return `<div class="s-table"><div class="s-th"><span>Per window</span><span>Carbon</span><span>Ceramic</span><span>Hours</span></div>
-        ${g.sizes.map((s, i) => `<div class="s-tr">${name(`${k}.sizes.${i}.name`, s.name)}${money(`${k}.sizes.${i}.carbon`, s.carbon)}${money(`${k}.sizes.${i}.ceramic`, s.ceramic)}${hours(`${k}.sizes.${i}.minutes`, s.minutes)}</div>`).join('')}
+      return `${filmEditor(k)}
+      <div class="s-label">Prices</div>
+      <div class="s-table">${filmHead(k, 'Per window')}
+        ${g.sizes.map((s, i) => `<div class="s-tr" ${cols(k)}>${name(`${k}.sizes.${i}.name`, s.name)}${filmPrices(k, `${k}.sizes.${i}`, s)}${hours(`${k}.sizes.${i}.minutes`, s.minutes)}</div>`).join('')}
       </div>
       <div class="s-grid2">
         <label>2 stories (+%)${pct(`${k}.story2_pct`, g.story2_pct)}</label>
@@ -124,9 +167,9 @@
       <div class="s-list">
         ${section('online', 'ONLINE BOOKING', on.enabled ? (on.auto_confirm ? 'On · books instantly' : 'On · you OK each one') : 'Off', onlineBody)}
         ${section('hours', 'HOURS + DAYS OFF', esc(openDays), hoursBody)}
-        ${section('auto', 'VEHICLE PRICES', 'Carbon / Ceramic by vehicle', autoBody)}
-        ${section('home', 'HOME PRICES', 'Per window + stories', glass('home'))}
-        ${section('biz', 'BUSINESS PRICES', 'Per window + stories', glass('biz'))}
+        ${section('auto', 'VEHICLE PRICES', esc(filmNames('auto')), autoBody)}
+        ${section('home', 'RESIDENTIAL PRICES', esc(filmNames('home')), glass('home'))}
+        ${section('biz', 'COMMERCIAL PRICES', esc(filmNames('biz')), glass('biz'))}
         ${section('route', 'ROUTE START', home.address ? (home.lat != null ? 'Set' : 'Address not found on map') : 'Not set',
           `<label class="s-wide">Where your day starts (home or shop). Never shown to customers.<input id="home-addr" value="${esc(homeDraft ?? home.address ?? '')}" placeholder="Street, city"></label>
            ${home.address && home.lat == null ? '<p class="s-hint warn">Couldn\'t find that on the map. Try adding the city and ZIP.</p>' : ''}`)}
@@ -170,6 +213,16 @@
       markDirty(); render();
     });
     root.querySelectorAll('[data-off]').forEach((b) => b.onclick = () => { cfg.days_off = cfg.days_off.filter((d) => d !== b.dataset.off); markDirty(); render(); });
+    root.querySelectorAll('[data-addfilm]').forEach((b) => b.onclick = () => { addFilm(b.dataset.addfilm); markDirty(); render(); });
+    root.querySelectorAll('[data-rmfilm]').forEach((b) => b.onclick = () => {
+      const [k, i] = b.dataset.rmfilm.split(':'); removeFilm(k, Number(i)); markDirty(); render();
+    });
+    root.querySelectorAll('[data-best]').forEach((b) => b.onclick = () => {
+      const [k, i] = b.dataset.best.split(':');
+      const was = cfg[k].films[i].best;
+      cfg[k].films.forEach((f, n) => { f.best = !was && n === Number(i); });
+      markDirty(); render();
+    });
     $('s-save').onclick = save;
     $('push-on')?.addEventListener('click', enablePush);
     $('push-test')?.addEventListener('click', async () => {

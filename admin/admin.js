@@ -127,7 +127,7 @@
   // Online bookings waiting for his OK sit on top of the request tickets.
   function pendingHtml(b) {
     return `<li class="ticket new online" data-booking="${b.id}">
-        <div class="t-row"><span class="t-no">${/fleet/i.test(b.service) ? 'FLEET REQUEST' : /resid/i.test(b.service) ? 'HOME REQUEST' : /commer/i.test(b.service) ? 'BUSINESS REQUEST' : 'ONLINE BOOKING'}</span><span class="t-when">${esc(fmtStamp(b.created_at))}</span></div>
+        <div class="t-row"><span class="t-no">${/fleet/i.test(b.service) ? 'FLEET REQUEST' : /resid/i.test(b.service) ? 'RESIDENTIAL REQUEST' : /commer/i.test(b.service) ? 'COMMERCIAL REQUEST' : 'ONLINE BOOKING'}</span><span class="t-when">${esc(fmtStamp(b.created_at))}</span></div>
         <div class="t-name">${esc(b.name)}</div>
         <div class="t-what">${esc(b.vehicle || shortSvc(b.service))}</div>
         <div class="t-foot"><span class="stamp okme">Needs OK</span><span class="wish">${esc(fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + (b.start_time ? fmtTime(b.start_time) : SLOT_LABEL[b.slot] || ''))}</span><span class="wish">${esc(b.price)}</span></div>

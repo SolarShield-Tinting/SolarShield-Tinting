@@ -1,6 +1,6 @@
 // SolarShield instant price + booking. One question per screen, phone first.
 // Prices come from the owner's SETUP; the server re-prices the booking on its own.
-import { quote, darkerThanLegal, NO_SHADE, dollars, MAX_CARS, MAX_FLEET } from './pricing.js';
+import { quote, darkerThanLegal, NO_SHADE, dollars, MAX_CARS, MAX_FLEET, filmsFor, filmName } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,13 +23,20 @@ const FLOWS = {
   biz: ['kind', 'glass', 'details', 'film', 'price', 'day', 'contact', 'done'],
   fleet: ['kind', 'fleet', 'film', 'day', 'contact', 'done'],
 };
-// Cars book instantly; fleet, home and business are requests he confirms.
+// Cars book instantly; fleet, residential and commercial are requests he confirms.
 const instant = () => S.kind === 'auto' && S.cfg.online.auto_confirm;
 const flow = () => FLOWS[S.kind] || FLOWS.auto;
-const PERKS = {
-  carbon: ['Blocks heat + glare', "Won't fade purple", 'No phone/GPS interference'],
-  ceramic: ['Our best heat rejection', 'Up to 98% infrared blocked', 'Clearest view day + night'],
-};
+// Films come from his SETUP, per category (fleet uses the vehicle films).
+const films = () => filmsFor(S.cfg, S.kind);
+const fName = (id) => filmName(films(), id);
+function filmCards(q) {
+  const fl = films();
+  return `<div class="films n${fl.length}">${fl.map((f) => `<button type="button" class="film ${S.film === f.id ? 'on' : ''}" data-f="${esc(f.id)}">
+    ${f.best ? '<span class="tag">BEST</span>' : ''}
+    <div class="name">${esc(f.name)}</div>
+    ${q ? `<div class="amt">${dollars(q[f.id])}</div>` : ''}
+    ${f.perks && f.perks.length ? `<ul>${f.perks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</button>`).join('')}</div>`;
+}
 
 const ICON = {
   car: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 40v-8l6-2 8-10h22l10 10 6 2v8z"/><circle cx="18" cy="42" r="5" fill="#0A0C10"/><circle cx="46" cy="42" r="5" fill="#0A0C10"/><path d="M22 22l-5 8h30l-7-8z"/></svg>',
@@ -67,13 +74,13 @@ const screens = {
       html: `<div class="kicker">INSTANT PRICE</div><h1>What are we tinting?</h1>
         <p class="sub">Your price in under a minute. We come to you.</p>
         <div class="grid one">
-          ${[['auto', 'Vehicle', 'Car, truck, SUV, van', ICON.car], ['home', 'Home', 'Heat, glare, privacy', ICON.home], ['biz', 'Business', 'Storefront, office', ICON.biz], ['fleet', 'Fleet', 'Several work vehicles', ICON.fleet]]
+          ${[['auto', 'Vehicle', 'Car, truck, SUV, van', ICON.car], ['home', 'Residential', 'Heat, glare, privacy', ICON.home], ['biz', 'Commercial', 'Storefront, office', ICON.biz], ['fleet', 'Fleet', 'Several work vehicles', ICON.fleet]]
             .map(([k, t, s, i]) => `<button type="button" class="tile big ${S.kind === k ? 'on' : ''}" data-kind="${k}">${i}<div><b>${t}</b><span>${s}</span></div></button>`).join('')}
         </div>`,
       ok: !!S.kind,
       wire(root) {
         root.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => {
-          if (S.kind !== b.dataset.kind) { S.kind = b.dataset.kind; S.days = null; }
+          if (S.kind !== b.dataset.kind) { S.kind = b.dataset.kind; S.days = null; if (!films().some((f) => f.id === S.film)) S.film = null; }
           go(1);
         });
       },
@@ -210,13 +217,12 @@ const screens = {
   },
 
   film() {
+    const fl = films();
+    const best = fl.find((f) => f.best);
     return {
-      html: `<div class="kicker">FILM</div><h1>Carbon or Ceramic?</h1>
-        <p class="sub">Both look great and never turn purple. Ceramic blocks the most heat.</p>
-        <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
-          ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
-          <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
-          <ul>${PERKS[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>`,
+      html: `<div class="kicker">FILM</div><h1>${fl.length === 2 ? esc(fl[0].name) + ' or ' + esc(fl[1].name) + '?' : fl.length === 1 ? 'Your film' : 'Pick your film'}</h1>
+        <p class="sub">${best ? esc(best.name) + ' is our best. ' : ''}Not sure? Pick one and we'll go over it with you on site.</p>
+        ${filmCards(null)}`,
       ok: !!S.film,
       wire(root) {
         root.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { S.film = b.dataset.f; go(1); });
@@ -227,15 +233,10 @@ const screens = {
   price() {
     const q = priced();
     if (q.error) return { html: `<p class="err">${esc(q.error)}</p>`, ok: false };
-    const perks = PERKS;
     return {
       html: `<div class="kicker">YOUR PRICE${carCount() > 1 ? ' · ' + carCount() + ' CARS' : ''}</div><h1>${q.estimate ? 'Your estimate' : 'Your price'}</h1>
         ${carCount() > 1 ? `<div class="cars">${[...S.cars, thisCar()].map((c, i) => `<div class="car"><span><b>Car ${i + 1}</b> · ${esc(carName(c))}</span>${i < S.cars.length ? `<button type="button" data-rm="${i}" aria-label="Remove car ${i + 1}">&times;</button>` : ''}</div>`).join('')}</div>` : ''}
-        <div class="films">${['carbon', 'ceramic'].map((f) => `<button type="button" class="film ${S.film === f ? 'on' : ''}" data-f="${f}">
-          ${f === 'ceramic' ? '<span class="tag">BEST</span>' : ''}
-          <div class="name">${f === 'carbon' ? 'Carbon' : 'Ceramic'}</div>
-          <div class="amt">${dollars(q[f])}</div>
-          <ul>${perks[f].map((p) => `<li>${p}</li>`).join('')}</ul></button>`).join('')}</div>
+        ${filmCards(q)}
         ${q.estimate ? '<p class="est">Estimate from your window count. Final price confirmed when we see the glass, before any work starts.</p>' : ''}
         <details class="lines"><summary>What's included</summary><table>${q.lines.map((l) => `<tr><td>${esc(l.desc)}</td><td>${l.varies ? 'Varies' : dollars(l[S.film])}</td></tr>`).join('')}</table></details>
         ${q.lines.some((l) => l.varies) ? '<p class="est">Tint removal is priced per job (1 door, 2 doors, back glass…). We&rsquo;ll confirm it with you before we start.</p>' : ''}
@@ -303,7 +304,7 @@ const screens = {
     const c = S.contact;
     return {
       html: `<div class="kicker">LAST STEP</div><h1>Where do we come?</h1>
-        <div class="recap">${q.noPrice ? '<b>Fleet quote</b>' : `<b>${dollars(q[S.film])}</b>${q.estimate ? ' est.' : ''}`} · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(dayName(S.date))} · start ${esc(t ? t.label : '')}${instant() ? '' : ' (we confirm)'}</div>
+        <div class="recap">${q.noPrice ? '<b>Fleet quote</b>' : `<b>${dollars(q[S.film])}</b>${q.estimate ? ' est.' : ''}`} · ${esc(fName(S.film))}<br>${esc(dayName(S.date))} · start ${esc(t ? t.label : '')}${instant() ? '' : ' (we confirm)'}</div>
         <form class="form" id="cform" autocomplete="on" onsubmit="return false">
           <div class="two"><label>${S.kind === 'fleet' || S.kind === 'biz' ? 'Name / company' : 'Name'}<input name="name" autocomplete="name" value="${esc(c.name)}" required></label>
           <label>Mobile<input name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(c.phone)}" required></label></div>
@@ -337,7 +338,7 @@ const screens = {
         <div class="kicker">${confirmed ? 'YOU\'RE BOOKED' : 'REQUEST SENT'}</div>
         <h1>${confirmed ? 'See you soon!' : 'Got it!'}</h1>
         <p class="sub" style="margin:0 0 14px">${confirmed ? 'We\'ll text you the day before to confirm.' : 'Your time is held. We\'ll call or text shortly to confirm it' + (r.kind === 'fleet' ? ' and go over your fleet price.' : '.')}</p>
-        <div class="recap" style="text-align:left"><b>${esc(r.price)}</b> · ${esc(S.film === 'carbon' ? 'Carbon' : 'Ceramic')}<br>${esc(r.when)}<br>${esc(r.summary)}</div>
+        <div class="recap" style="text-align:left"><b>${esc(r.price)}</b> · ${esc(fName(S.film))}<br>${esc(r.when)}<br>${esc(r.summary)}</div>
         ${recapLines()}
         <div class="cta"><a class="y" href="sms:7275988468">Text us</a><a class="o" href="/">Back to site</a></div></div>`,
       ok: false, hideBar: true,

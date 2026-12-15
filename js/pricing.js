@@ -2,8 +2,16 @@
 // Worker, which re-prices every booking itself, so a price typed into the page can't stick.
 // All prices are whole dollars, set by the owner in the admin SETUP tab.
 
-export const FILMS = { carbon: 'Carbon', ceramic: 'Ceramic' };
-export const KINDS = { auto: 'Vehicle', home: 'Home', biz: 'Business', fleet: 'Fleet' };
+// Films are set per category by the owner (cfg.auto.films, cfg.home.films, cfg.biz.films; fleet uses the
+// vehicle films). Every price row and quote line holds one amount per film, keyed by the film's id.
+// Code keys stay home / biz; customers and the owner see Residential / Commercial.
+export const KINDS = { auto: 'Vehicle', home: 'Residential', biz: 'Commercial', fleet: 'Fleet' };
+export function filmsFor(cfg, kind) {
+  const c = cfg && (kind === 'home' || kind === 'biz' ? cfg[kind] : cfg.auto);
+  return (c && Array.isArray(c.films) && c.films.length) ? c.films : [{ id: 'carbon', name: 'Carbon', perks: [] }, { id: 'ceramic', name: 'Ceramic', perks: [], best: true }];
+}
+const pick = (item, fl, scale = 1) => Object.fromEntries(fl.map((f) => [f.id, Math.round((Number(item[f.id]) || 0) * scale)]));
+const zero = (fl) => Object.fromEntries(fl.map((f) => [f.id, 0]));
 export const MAX_CARS = 6;      // cars one customer can book in one go
 export const MAX_FLEET = 200;
 
@@ -26,56 +34,58 @@ export const VARIES = ['removal'];
 
 export function quote(cfg, a) {
   if (!cfg || !a || typeof a !== 'object') return { error: 'Missing answers' };
-  if (a.kind === 'auto') return carsQuote(cfg.auto, a);
-  if (a.kind === 'home' || a.kind === 'biz') return glassQuote(cfg[a.kind], a);
-  if (a.kind === 'fleet') return fleetQuote(a);
+  const fl = filmsFor(cfg, a.kind);
+  const done = (q) => (q.error ? q : { ...q, films: fl });
+  if (a.kind === 'auto') return done(carsQuote(cfg.auto, a, fl));
+  if (a.kind === 'home' || a.kind === 'biz') return done(glassQuote(cfg[a.kind], a, fl));
+  if (a.kind === 'fleet') return done(fleetQuote(a, fl));
   return { error: 'Pick what we are tinting' };
 }
 
 // One or more cars in one booking (a.cars), or the older single-car answers.
-function carsQuote(c, a) {
+function carsQuote(c, a, fl) {
   const list = Array.isArray(a.cars) ? a.cars.slice(0, MAX_CARS) : [a];
   if (!list.length) return { error: 'Pick your vehicle' };
-  const each = list.map((car) => autoQuote(c, car || {}));
+  const each = list.map((car) => autoQuote(c, car || {}, fl));
   const bad = each.find((q) => q.error);
   if (bad) return each.length > 1 ? { error: 'Car ' + (each.indexOf(bad) + 1) + ': ' + bad.error } : bad;
   if (each.length === 1) return { ...each[0], cars: 1 };
   const lines = each.flatMap((q, i) => q.lines.map((l) => ({ ...l, desc: 'Car ' + (i + 1) + ': ' + l.desc })));
   const out = finish(lines, each.reduce((n, q) => n + q.minutes, 0), false,
-    (film) => each.length + ' cars: ' + each.map((q) => q.summary(film).replace(' · ' + FILMS[film], '')).join(' + ') + ' · ' + FILMS[film], 'auto');
+    (film) => each.length + ' cars: ' + each.map((q) => q.summary(film).replace(' · ' + filmName(fl, film), '')).join(' + ') + ' · ' + filmName(fl, film), 'auto', fl);
   return { ...out, cars: each.length };
 }
 
 // Fleet: no instant price. He quotes it after looking at the vehicles.
-function fleetQuote(a) {
+function fleetQuote(a, fl) {
   const n = Math.max(0, Math.min(MAX_FLEET, parseInt(a.vehicles, 10) || 0));
   const w = Math.max(0, Math.min(20, parseInt(a.windows, 10) || 0));
   if (!n) return { error: 'How many vehicles?' };
   if (!w) return { error: 'How many windows per vehicle?' };
   const t = n + ' vehicle' + (n === 1 ? '' : 's') + ', ' + w + ' window' + (w === 1 ? '' : 's') + ' each';
-  return { kind: 'fleet', lines: [], carbon: 0, ceramic: 0, minutes: 0, estimate: true, noPrice: true,
-    cars: n, summary: (film) => 'Fleet: ' + t + (film ? ' · ' + FILMS[film] : '') };
+  return { kind: 'fleet', lines: [], ...zero(fl), minutes: 0, estimate: true, noPrice: true,
+    cars: n, summary: (film) => 'Fleet: ' + t + (film ? ' · ' + filmName(fl, film) : '') };
 }
 
-function autoQuote(c, a) {
+function autoQuote(c, a, fl) {
   const v = c.vehicles.find((x) => x.id === a.vehicle);
   if (!v) return { error: 'Pick your vehicle' };
   const fronts = a.coverage === 'fronts';
   const lines = [];
   let minutes = 0;
   if (fronts) {
-    lines.push({ desc: '2 front doors', carbon: c.fronts_only.carbon, ceramic: c.fronts_only.ceramic });
+    lines.push({ desc: '2 front doors', ...pick(c.fronts_only, fl) });
     minutes += c.fronts_only.minutes;
   } else {
-    lines.push({ desc: v.name + ': all side + back windows', carbon: v.carbon, ceramic: v.ceramic });
+    lines.push({ desc: v.name + ': all side + back windows', ...pick(v, fl) });
     minutes += v.minutes;
   }
   const picked = Array.isArray(a.addons) ? a.addons : [];
   const addonNames = [];
   for (const ad of c.addons) {
     if (!picked.includes(ad.id)) continue;
-    if (VARIES.includes(ad.id)) lines.push({ desc: ad.name + ' (price varies per job)', carbon: 0, ceramic: 0, varies: true });
-    else lines.push({ desc: ad.name, carbon: ad.carbon, ceramic: ad.ceramic });
+    if (VARIES.includes(ad.id)) lines.push({ desc: ad.name + ' (price varies per job)', ...zero(fl), varies: true });
+    else lines.push({ desc: ad.name, ...pick(ad, fl) });
     minutes += ad.minutes;
     addonNames.push(ad.name);
   }
@@ -103,23 +113,23 @@ function autoQuote(c, a) {
   ].filter(Boolean).join(' / ');
   return finish(lines, minutes, false, (film) => [
     (fronts ? v.name + ', 2 front doors' : v.name),
-    FILMS[film],
+    filmName(fl, film),
     shadeText,
     addonNames.length ? '+ ' + addonNames.join(', ') : '',
-  ].filter(Boolean).join(' · '), 'auto');
+  ].filter(Boolean).join(' · '), 'auto', fl);
 }
 
-function glassQuote(c, a) {
+function glassQuote(c, a, fl) {
   const counts = a.counts && typeof a.counts === 'object' ? a.counts : {};
   const lines = [];
-  let windows = 0, minutes = 0, carbon = 0, ceramic = 0;
+  let windows = 0, minutes = 0;
   const parts = [];
   for (const s of c.sizes) {
     const n = Math.max(0, Math.min(200, parseInt(counts[s.id], 10) || 0));
     if (!n) continue;
     windows += n;
-    carbon += n * s.carbon; ceramic += n * s.ceramic; minutes += n * s.minutes;
-    lines.push({ desc: n + ' × ' + s.name, carbon: n * s.carbon, ceramic: n * s.ceramic });
+    minutes += n * s.minutes;
+    lines.push({ desc: n + ' × ' + s.name, ...pick(s, fl, n) });
     parts.push(n + ' ' + s.short);
   }
   if (!windows) return { error: 'Add at least one window' };
@@ -127,49 +137,46 @@ function glassQuote(c, a) {
   const stories = [1, 2, 3].includes(Number(a.stories)) ? Number(a.stories) : 1;
   const storyPct = stories === 3 ? c.story3_pct : stories === 2 ? c.story2_pct : 0;
   if (storyPct) {
-    lines.push({ desc: (stories === 3 ? '3+ stories' : '2 stories') + ' (+' + storyPct + '%)',
-      carbon: round(carbon * storyPct / 100), ceramic: round(ceramic * storyPct / 100) });
+    lines.push({ desc: (stories === 3 ? '3+ stories' : '2 stories') + ' (+' + storyPct + '%)', ...pick(sum(lines, fl), fl, storyPct / 100) });
     minutes = minutes * (1 + storyPct / 100);
   }
   if (a.removal) {
-    lines.push({ desc: 'Old film removal (' + windows + ' windows)', carbon: windows * c.removal, ceramic: windows * c.removal });
+    lines.push({ desc: 'Old film removal (' + windows + ' windows)', ...Object.fromEntries(fl.map((f) => [f.id, windows * c.removal])) });
     minutes += windows * 10;
   }
   if (a.after_hours && c.after_hours_pct) {
-    const sub = sum(lines);
-    lines.push({ desc: 'After-hours install (+' + c.after_hours_pct + '%)',
-      carbon: round(sub.carbon * c.after_hours_pct / 100), ceramic: round(sub.ceramic * c.after_hours_pct / 100) });
+    lines.push({ desc: 'After-hours install (+' + c.after_hours_pct + '%)', ...pick(sum(lines, fl), fl, c.after_hours_pct / 100) });
   }
-  const sub = sum(lines);
-  for (const film of ['carbon', 'ceramic']) {
-    if (sub[film] < c.minimum) {
-      lines.push({ desc: 'Job minimum', carbon: film === 'carbon' ? c.minimum - sub.carbon : 0, ceramic: film === 'ceramic' ? c.minimum - sub.ceramic : 0 });
-    }
+  // job minimum: one line, topping up each film that comes in under it
+  const sub = sum(lines, fl);
+  if (fl.some((f) => sub[f.id] < c.minimum)) {
+    lines.push({ desc: 'Job minimum', ...Object.fromEntries(fl.map((f) => [f.id, Math.max(0, c.minimum - sub[f.id])])) });
   }
-  const place = a.kind === 'biz' ? 'Business' : 'Home';
+  const place = KINDS[a.kind];
   return finish(lines, minutes, true, (film) => [
     place + ': ' + windows + ' window' + (windows === 1 ? '' : 's') + ' (' + parts.join(', ') + ')',
-    FILMS[film],
+    filmName(fl, film),
     stories > 1 ? (stories === 3 ? '3+ stories' : '2 stories') : '',
     a.removal ? 'remove old film' : '',
     a.after_hours ? 'after hours' : '',
-  ].filter(Boolean).join(' · '), a.kind);
+  ].filter(Boolean).join(' · '), a.kind, fl);
 }
 
-function finish(lines, minutes, estimate, summary, kind) {
-  const t = sum(lines);
+function finish(lines, minutes, estimate, summary, kind, fl) {
+  const t = sum(lines, fl);
   return {
     kind,
     lines,
-    carbon: t.carbon,
-    ceramic: t.ceramic,
+    ...t,
     minutes: Math.min(600, Math.max(30, Math.round(minutes / 15) * 15)),
     estimate,
     summary,
   };
 }
-function sum(lines) {
-  return lines.reduce((t, l) => ({ carbon: t.carbon + l.carbon, ceramic: t.ceramic + l.ceramic }), { carbon: 0, ceramic: 0 });
+function sum(lines, fl) {
+  const t = zero(fl);
+  for (const l of lines) for (const f of fl) t[f.id] += Number(l[f.id]) || 0;
+  return t;
 }
-function round(n) { return Math.round(n); }
+export function filmName(fl, id) { const f = fl.find((x) => x.id === id); return f ? f.name : ''; }
 export function dollars(n) { return '$' + Math.round(n).toLocaleString('en-US'); }

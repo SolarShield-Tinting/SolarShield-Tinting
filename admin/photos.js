@@ -5,7 +5,7 @@
   'use strict';
   const { api, toast, esc } = window.SSD;
   const $ = (id) => document.getElementById(id);
-  const CATS = [['car', 'Car'], ['truck', 'Truck / SUV'], ['res-comm', 'Home / Business']];
+  const CATS = [['car', 'Car'], ['truck', 'Truck / SUV'], ['res-comm', 'Residential / Commercial']];
   const FILMS = [['Ceramic Window Tint', 'Ceramic'], ['Carbon Window Tint', 'Carbon'], ['Window Film', 'Home / Biz film']];
   let photos = [], drafts = [], editing = null, nextKey = 1;
 

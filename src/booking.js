@@ -7,7 +7,7 @@
 // A booking holds cars x car_minutes (fleet too; home/business use the window estimate) plus
 // travel_min once at the end. Rules + numbers come from SETUP (see settings.js).
 
-import { quote, FILMS, KINDS, dollars, MAX_CARS, MAX_FLEET } from '../js/pricing.js';
+import { quote, KINDS, dollars, MAX_CARS, MAX_FLEET } from '../js/pricing.js';
 import { loadConfig, publicConfig, DAYS } from './settings.js';
 import { forecast } from './weather.js';
 import { notifyOwner } from './push.js';
@@ -55,8 +55,8 @@ export async function handleBook(request, env, url, ctx, helpers) {
 
     const q = quote(cfg, b.answers);
     if (q.error) return json({ error: q.error }, 400);
-    const film = FILMS[b.film] ? b.film : null;
-    if (!film) return json({ error: 'Pick Carbon or Ceramic' }, 400);
+    const film = q.films.some((f) => f.id === b.film) ? b.film : null;
+    if (!film) return json({ error: 'Pick a film' }, 400);
     const job = { kind: q.kind, cars: q.kind === 'auto' ? q.cars : 0, minutes: jobLength(cfg, q.kind, q.cars, q.minutes) };
 
     const name = clean(b.name, 120);
@@ -83,7 +83,7 @@ export async function handleBook(request, env, url, ctx, helpers) {
     if (!start) return json({ error: 'That time just filled up. Please pick another.', refresh: true }, 409);
 
     const total = q[film];
-    // Cars book instantly (if he has that on); fleet, home and business are requests he OKs.
+    // Cars book instantly (if he has that on); fleet, residential and commercial are requests he OKs.
     const status = q.kind === 'auto' && cfg.online.auto_confirm ? 'confirmed' : 'pending';
     const service = { auto: 'Automotive Tint', home: 'Residential Tint', biz: 'Commercial Tint', fleet: 'Fleet Tint' }[q.kind];
     const price = q.noPrice ? 'Quote needed' : (q.estimate ? 'est. ' : '') + dollars(total);

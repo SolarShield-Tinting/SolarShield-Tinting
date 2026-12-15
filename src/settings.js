@@ -3,13 +3,23 @@
 
 export const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
+// Films (2026-12-15): each category (vehicle, residential, commercial) has its own film list that he
+// edits in SETUP: name, 3 selling points, one marked BEST. 1-4 films. Every price row holds one price
+// per film, stored under the film's id (carbon / ceramic for the original two, f_xxxxx for new ones).
+export const MAX_FILMS = 4;
+const FILM_ID = /^(carbon|ceramic|f_[a-z0-9]{4,12})$/;
+const DEFAULT_FILMS = [
+  { id: 'carbon', name: 'Carbon', perks: ['Blocks heat + glare', "Won't fade purple", 'No phone/GPS interference'], best: false },
+  { id: 'ceramic', name: 'Ceramic', perks: ['Our best heat rejection', 'Up to 98% infrared blocked', 'Clearest view day + night'], best: true },
+];
+
 // Owner's prices (sent 2026-12-09). Strip / sunroof / removal are placeholders until he sets them.
 // Online booking stays OFF until he turns it on in SETUP.
 // Booking rules (2026-12-11): every car takes car_minutes, travel_min is added once after each
 // customer, starts are every 30 min from `start` up to `end` (= LAST START, jobs may run past it),
 // customers need lead_min notice. one_job days (weeknights) take a single customer with up to
-// one_job_max_cars cars. auto_confirm = car bookings confirm instantly; fleet, home and business
-// always come in as requests he OKs (they still hold their time).
+// one_job_max_cars cars. auto_confirm = car bookings confirm instantly; fleet, residential and
+// commercial always come in as requests he OKs (they still hold their time). (Code keys stay home / biz.)
 export const DEFAULTS = {
   online: { enabled: false, auto_confirm: true, days_ahead: 21, lead_min: 45, car_minutes: 120, travel_min: 30, one_job_max_cars: 2 },
   hours: {
@@ -71,6 +81,28 @@ function text(v, def, max) {
 const price = (v, def) => num(v, def, 0, 50000);
 const mins = (v, def) => num(v, def, 5, 600);
 
+function films(list) {
+  const out = [];
+  for (const f of Array.isArray(list) ? list : []) {
+    if (!f || !FILM_ID.test(f.id) || out.some((o) => o.id === f.id)) continue;
+    const perks = (Array.isArray(f.perks) ? f.perks : []).map((p) => text(p, '', 50)).filter(Boolean).slice(0, 3);
+    out.push({ id: f.id, name: text(f.name, 'Film', 24), perks, best: f.best === true });
+    if (out.length === MAX_FILMS) break;
+  }
+  if (!out.length) return DEFAULT_FILMS.map((f) => ({ ...f, perks: [...f.perks] }));
+  const best = out.findIndex((f) => f.best);          // at most one BEST
+  out.forEach((f, i) => { f.best = i === best; });
+  return out;
+}
+// One price per film. Old saves keep carbon/ceramic as plain fields; new films start at the
+// most expensive existing price on that row (he sets the real number).
+function prices(saved, def, fl) {
+  const o = {};
+  const top = Math.max(def.carbon ?? 0, def.ceramic ?? 0);
+  for (const f of fl) o[f.id] = price(saved[f.id], def[f.id] ?? top);
+  return o;
+}
+
 // Merge saved/posted settings onto the defaults, keeping only known fields, clamped.
 export function sanitize(input) {
   const i = input && typeof input === 'object' ? input : {};
@@ -103,25 +135,29 @@ export function sanitize(input) {
   out.days_off = [...new Set((Array.isArray(i.days_off) ? i.days_off : []).filter((s) => DATE.test(s)))].sort().slice(-200);
 
   const a = i.auto || {};
+  const af = films(a.films);
+  out.auto.films = af;
   out.auto.vehicles = D.auto.vehicles.map((dv) => {
     const v = (Array.isArray(a.vehicles) ? a.vehicles : []).find((x) => x && x.id === dv.id) || {};
-    return { id: dv.id, class: dv.class, name: text(v.name, dv.name, 40), carbon: price(v.carbon, dv.carbon), ceramic: price(v.ceramic, dv.ceramic), minutes: mins(v.minutes, dv.minutes) };
+    return { id: dv.id, class: dv.class, name: text(v.name, dv.name, 40), ...prices(v, dv, af), minutes: mins(v.minutes, dv.minutes) };
   });
   const fo = a.fronts_only || {};
-  out.auto.fronts_only = { carbon: price(fo.carbon, D.auto.fronts_only.carbon), ceramic: price(fo.ceramic, D.auto.fronts_only.ceramic), minutes: mins(fo.minutes, D.auto.fronts_only.minutes) };
+  out.auto.fronts_only = { ...prices(fo, D.auto.fronts_only, af), minutes: mins(fo.minutes, D.auto.fronts_only.minutes) };
   out.auto.addons = D.auto.addons.map((da) => {
     const v = (Array.isArray(a.addons) ? a.addons : []).find((x) => x && x.id === da.id) || {};
-    const carbon = price(v.carbon ?? v.price, da.carbon);
-    return { id: da.id, name: text(v.name, da.name, 40), carbon, ceramic: price(v.ceramic ?? v.price, da.ceramic), minutes: mins(v.minutes, da.minutes) };
+    const legacy = v.price != null ? { carbon: v.price, ceramic: v.price, ...v } : v;
+    return { id: da.id, name: text(v.name, da.name, 40), ...prices(legacy, da, af), minutes: mins(v.minutes, da.minutes) };
   });
   const shades = (Array.isArray(a.shades) ? a.shades : D.auto.shades).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 90);
   out.auto.shades = [...new Set(shades.length ? shades : D.auto.shades)].sort((x, y) => x - y);
 
   for (const k of ['home', 'biz']) {
     const g = i[k] || {}; const dg = D[k];
+    const gf = films(g.films);
+    out[k].films = gf;
     out[k].sizes = dg.sizes.map((ds) => {
       const v = (Array.isArray(g.sizes) ? g.sizes : []).find((x) => x && x.id === ds.id) || {};
-      return { id: ds.id, short: ds.short, name: text(v.name, ds.name, 40), carbon: price(v.carbon, ds.carbon), ceramic: price(v.ceramic, ds.ceramic), minutes: mins(v.minutes, ds.minutes) };
+      return { id: ds.id, short: ds.short, name: text(v.name, ds.name, 40), ...prices(v, ds, gf), minutes: mins(v.minutes, ds.minutes) };
     });
     out[k].story2_pct = num(g.story2_pct, dg.story2_pct, 0, 200);
     out[k].story3_pct = num(g.story3_pct, dg.story3_pct, 0, 200);
