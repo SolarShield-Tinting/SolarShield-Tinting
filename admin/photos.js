@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const CATS = [['car', 'Car'], ['truck', 'Truck / SUV'], ['res-comm', 'Residential / Commercial']];
   const FILMS = [['Ceramic Window Tint', 'Ceramic'], ['Carbon Window Tint', 'Carbon'], ['Window Film', 'Home / Biz film']];
-  let photos = [], drafts = [], editing = null, nextKey = 1;
+  let photos = [], drafts = [], editing = null, nextKey = 1, listTop = 0;
 
   // ------------------------------------------------------------ image prep
   function loadImg(file) {
@@ -39,7 +39,8 @@
   async function openPhotos() {
     const el = $('photos');
     el.classList.remove('hidden');
-    editing = null;
+    editing = null; listTop = 0;
+    el.innerHTML = '';
     render();
     try { photos = (await api('photos')).photos; } catch { photos = []; }
     render();
@@ -67,6 +68,8 @@
     const el = $('photos');
     if (editing) return renderEdit();
     const live = photos.filter((p) => !p.hidden).length;
+    const old = el.querySelector('.s-list');
+    if (old && !old.dataset.edit) listTop = old.scrollTop;
     el.innerHTML = `<div class="s-wrap">
       <div class="s-head"><h2>PHOTOS</h2><button type="button" class="close s-close" id="p-close" aria-label="Close">&times;</button></div>
       <div class="s-list p-list">
@@ -84,14 +87,17 @@
       </div>
       ${drafts.length ? `<div class="s-save"><button type="button" class="btn-yellow" id="p-post" ${drafts.some((d) => !d.ready) ? 'disabled' : ''}>POST ${drafts.length > 1 ? drafts.length + ' PHOTOS' : 'PHOTO'}</button></div>` : '<div></div>'}
     </div>`;
+    el.querySelector('.s-list').scrollTop = listTop;
     wire();
   }
 
   function renderEdit() {
     const p = editing;
+    const old = $('photos').querySelector('.s-list');
+    if (old && !old.dataset.edit) listTop = old.scrollTop;
     $('photos').innerHTML = `<div class="s-wrap">
       <div class="s-head"><h2>EDIT PHOTO</h2><button type="button" class="close s-close" id="p-back" aria-label="Back">&times;</button></div>
-      <div class="s-list p-list">
+      <div class="s-list p-list" data-edit="1">
         <div class="p-shot big"><img src="${esc(p.src)}" alt=""></div>
         ${fields('edit', p)}
         <div class="d-actions">

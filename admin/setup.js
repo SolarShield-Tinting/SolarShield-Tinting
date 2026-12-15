@@ -169,6 +169,7 @@
         ${push.devices ? '<button type="button" class="btn-line" id="push-test">Send a test</button>' : ''}</div>
         <p class="s-hint" id="push-help">${iosNotInstalled() ? 'iPhone: tap Share, then <b>Add to Home Screen</b>. Open SS Dispatch from your home screen and turn this on there.' : ''}</p>`;
 
+    const keep = $('setup').querySelector('.s-list')?.scrollTop || 0;
     $('setup').innerHTML = `<div class="s-wrap">
       <div class="s-head"><h2>SETUP</h2><button type="button" class="close s-close" id="s-close" aria-label="Close">&times;</button></div>
       <div class="s-list">
@@ -184,6 +185,7 @@
       </div>
       <div class="s-save"><button type="button" class="btn-yellow" id="s-save" ${dirty ? '' : 'disabled'}>SAVE</button></div>
     </div>`;
+    $('setup').querySelector('.s-list').scrollTop = keep;
     wire();
   }
 
