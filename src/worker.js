@@ -193,6 +193,14 @@ async function handleAdminApi(request, env, url, who, ctx) {
       const row = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first();
       return row ? json({ request: stripPrivate(row) }) : json({ error: 'Not found' }, 404);
     }
+    if (m === 'DELETE' && id) {
+      // Spam cleanup. A job booked from this request stays; it just loses the link.
+      const r = await env.DB.batch([
+        env.DB.prepare('UPDATE bookings SET request_id = NULL WHERE request_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM requests WHERE id = ?').bind(id),
+      ]);
+      return r[1].meta.changes ? json({ ok: true }) : json({ error: 'Not found' }, 404);
+    }
   }
 
   if (res === 'bookings') {

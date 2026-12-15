@@ -282,6 +282,7 @@
         ${r.status === 'new' ? '<button type="button" class="btn-line" data-act="status" data-v="contacted">Mark contacted</button>' : ''}
         ${r.status !== 'lost' && r.status !== 'booked' ? '<button type="button" class="btn-line" data-act="status" data-v="lost">Lost</button>' : ''}
         ${r.status !== 'archived' ? '<button type="button" class="btn-line" data-act="status" data-v="archived">Archive</button>' : '<button type="button" class="btn-line" data-act="status" data-v="new">Reopen</button>'}
+        <button type="button" class="btn-line danger" data-act="delete">Delete</button>
       </div>
       <div class="d-section">
         <h3>Your notes</h3>
@@ -297,6 +298,12 @@
       toast('Marked ' + STATUS_LABEL[btn.dataset.v].toLowerCase());
       closeDrawer(); refreshAll();
     }));
+    body.querySelector('[data-act="delete"]').addEventListener('click', async () => {
+      if (!confirm('Delete ' + r.name + '\'s request for good? Use this for spam.')) return;
+      await api('requests/' + r.id, { method: 'DELETE' });
+      toast('Request deleted');
+      closeDrawer(); refreshAll();
+    });
     const book = body.querySelector('[data-act="book"]');
     if (book) book.addEventListener('click', () => openBookingForm({
       request_id: r.id, name: r.name, phone: r.phone, service: r.service,
