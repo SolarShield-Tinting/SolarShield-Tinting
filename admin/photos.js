@@ -69,7 +69,7 @@
     if (editing) return renderEdit();
     const live = photos.filter((p) => !p.hidden).length;
     const old = el.querySelector('.s-list');
-    if (old && !old.dataset.edit) listTop = old.scrollTop;
+    if (old && !old.dataset.editing) listTop = old.scrollTop;
     el.innerHTML = `<div class="s-wrap">
       <div class="s-head"><h2>PHOTOS</h2><button type="button" class="close s-close" id="p-close" aria-label="Close">&times;</button></div>
       <div class="s-list p-list">
@@ -94,10 +94,10 @@
   function renderEdit() {
     const p = editing;
     const old = $('photos').querySelector('.s-list');
-    if (old && !old.dataset.edit) listTop = old.scrollTop;
+    if (old && !old.dataset.editing) listTop = old.scrollTop;
     $('photos').innerHTML = `<div class="s-wrap">
       <div class="s-head"><h2>EDIT PHOTO</h2><button type="button" class="close s-close" id="p-back" aria-label="Back">&times;</button></div>
-      <div class="s-list p-list" data-edit="1">
+      <div class="s-list p-list" data-editing="1">
         <div class="p-shot big"><img src="${esc(p.src)}" alt=""></div>
         ${fields('edit', p)}
         <div class="d-actions">
