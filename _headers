@@ -1,0 +1,5 @@
+# Images and renders rarely change: let browsers keep them 30 days
+/images/*
+  Cache-Control: public, max-age=2592000
+/simulator/img/*
+  Cache-Control: public, max-age=2592000
