@@ -319,6 +319,20 @@
       ? `Hi ${firstName(b.name)}, this is SolarShield Mobile Tinting. You're confirmed for ${when} (${b.price}). We'll text a closer arrival time the day before. Thanks!`
       : `Hi ${firstName(b.name)}, this is SolarShield Mobile Tinting. Sorry, we can't make ${when} work. Reply with another day that suits you and we'll get you in!`;
   }
+  // One-tap texts from Drew's own phone (opens Messages, he taps Send)
+  function jobWhen(b) {
+    return fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' }) +
+      (b.start_time ? ' at ' + new Date('2000-01-01T' + b.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ', ' + (SLOT_LABEL[b.slot] || '').toLowerCase());
+  }
+  function bookedText(b) {
+    return `Hi ${firstName(b.name)}, this is SolarShield Mobile Tinting. You're booked for ${jobWhen(b)}` +
+      (b.service ? `: ${b.service}` : '') + (b.price ? `. Total ${b.price}` : '') +
+      `. We come to you${b.address ? ' at ' + b.address : ''}. Reply here with any questions!`;
+  }
+  function reminderText(b) {
+    return `Hi ${firstName(b.name)}, SolarShield Mobile Tinting here. Quick reminder: we'll see you ${jobWhen(b)}` +
+      (b.address ? ` at ${b.address}` : '') + `. Reply here if anything changes. See you then!`;
+  }
   async function openBookingById(id) {
     let b = state.bookings.find((x) => x.id === id) || state.pending.find((x) => x.id === id);
     if (!b) {
@@ -348,6 +362,9 @@
         <dt>Notes</dt><dd>${esc(b.notes || '—')}</dd>
         ${b.request_id ? `<dt>From</dt><dd>Request ${ticketNo(b.request_id)}</dd>` : ''}
       </dl>
+      ${b.status === 'confirmed' && b.phone ? `<div class="d-actions">
+        <a class="btn-yellow" href="${esc(smsLink(b.phone, bookedText(b)))}">TEXT CONFIRMATION</a>
+        <a class="btn-dark" href="${esc(smsLink(b.phone, reminderText(b)))}">TEXT REMINDER</a></div>` : ''}
       ${b.status === 'pending' ? `<div class="d-actions">
         <button type="button" class="btn-yellow" data-act="ok">CONFIRM + TEXT</button>
         <button type="button" class="btn-line danger" data-act="no">Can't make it</button></div>` : ''}
