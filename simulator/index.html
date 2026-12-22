@@ -261,10 +261,12 @@ button.book{border:0;min-height:0;cursor:pointer}
 .bkdone .bkjob{text-align:left;margin-top:14px}
 @media(max-width:640px){.bkh ol{display:none}.bkfilms{grid-template-columns:1fr 1fr}.bkfilms ul{font-size:12px;padding-left:14px}.bk2{grid-template-columns:1fr}.bkb{padding:14px}}
 @media(prefers-reduced-motion:reduce){.bk *{transition:none}}
+.embed .top{display:none}
 </style>
+<script>try{if(window.top!==window.self&&window.top.location.hostname===location.hostname)document.documentElement.classList.add("embed")}catch(e){}</script>
 </head>
 <body>
-<div class="top"><a href="https://solarshieldmobiletinting.com/" aria-label="SolarShield home"><img src="img/wordmark.webp" alt="SolarShield Mobile Tinting"></a><a href="https://solarshieldmobiletinting.com/contact.html?type=auto" target="_blank" rel="noopener">Get a quote ›</a></div>
+<div class="top"><img src="img/wordmark.webp" alt="SolarShield Mobile Tinting"><a href="https://solarshieldmobiletinting.com/contact.html?type=auto" target="_blank" rel="noopener">Get a quote ›</a></div>
 <main>
   <section class="stage">
     <div class="head"><div><p class="eye">Choose your shade</p>
@@ -686,7 +688,13 @@ async function bkSubmit(){
   }catch(e){ B.err = "No connection. Please try again, or call or text (727) 598-TINT."; }
   B.sending = false; bkRender();
 }
-function openBk(){ B.step = 0; B.err = ""; B.result = null; $("bk").hidden = false; document.body.style.overflow = "hidden"; bkRender(); $("bkX").focus(); }
+function openBk(){ if(document.documentElement.classList.contains("embed")) try{   // on his site: bring the sim up under the menu, keep the panel above the phone call bar
+    window.frameElement.scrollIntoView({behavior:"smooth",block:"start"});
+    const pw = window.parent, bar = pw.document.querySelector(".fixed.bottom-0");
+    const vis = pw.innerHeight - 88 - (bar && bar.offsetParent ? bar.offsetHeight : 0);
+    $("bk").style.bottom = Math.max(0, innerHeight - vis) + "px";
+  }catch(e){}
+  B.step = 0; B.err = ""; B.result = null; $("bk").hidden = false; document.body.style.overflow = "hidden"; bkRender(); $("bkX").focus(); }
 function closeBk(){ $("bk").hidden = true; document.body.style.overflow = ""; $("book").focus(); }
 $("bk").addEventListener("click", e=>{
   if(e.target===$("bk")){ closeBk(); return; }

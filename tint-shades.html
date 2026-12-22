@@ -153,7 +153,13 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- AUTO MODE: the 3D tint simulator (same page as /simulator/) -->
+        <style>#auto-sim{height:calc(100vh - 160px);min-height:600px;scroll-margin-top:88px}@media(min-width:941px){#auto-sim{height:880px}}</style>
+        <div id="auto-sim-wrap" class="rounded-2xl overflow-hidden border-2 border-zinc-800 bg-black">
+          <iframe id="auto-sim" src="simulator/" title="SolarShield tint simulator" class="block w-full border-0" loading="lazy" allow="fullscreen"></iframe>
+        </div>
+
+        <div id="shade-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center" style="display:none">
           
           <!-- LEFT COLUMN: Visual Preview Area -->
           <div class="lg:col-span-6 flex flex-col items-center">
@@ -587,6 +593,10 @@
       }
 
       updateDisplay();
+
+      // Automotive uses the 3D simulator; Residential / Commercial keep this tool
+      document.getElementById('auto-sim-wrap').style.display = (mode === 'auto') ? '' : 'none';
+      document.getElementById('shade-grid').style.display = (mode === 'auto') ? 'none' : '';
     }
 
     // ===== AUTO MODE: WINDOW TARGET SELECTION =====
