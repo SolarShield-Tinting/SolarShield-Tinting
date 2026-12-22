@@ -304,7 +304,7 @@ button.book{border:0;min-height:0;cursor:pointer}
       <h2>Film</h2>
       <div class="wins" id="wins"></div>
       <div class="cards" id="cards"></div>
-      <p class="foot">Tap side windows to group them (tap again to unselect); the windshield, visor strip and sunroof each get their own shade. The number is how much light gets through: lower is darker.</p>
+      <p class="foot">Tap a window, then pick its shade. Each window keeps its own shade. The number is how much light gets through: lower is darker.</p>
     </div>
     <div class="panel est" id="est">
       <div class="esth"><small>Your estimate</small><button class="rmv" id="rmv" aria-pressed="false">Old tint removal<i></i></button></div>
@@ -550,7 +550,7 @@ function estimate(){
 const group = k => ["front","rear","back"].includes(k) ? "sides" : k;
 function toggle(k){
   const i = S.sel.indexOf(k);
-  if(i<0){ if(S.sel.some(x=>group(x)!==group(k))) S.sel=[]; S.sel.push(k); S.focus=k; } else { S.sel.splice(i,1); if(S.focus===k) S.focus = S.sel[S.sel.length-1] || k; }
+  if(i<0){ S.sel=[k]; S.focus=k; } else { S.sel.splice(i,1); if(S.focus===k) S.focus = S.sel[S.sel.length-1] || k; }
   render(); pulse();
 }
 
