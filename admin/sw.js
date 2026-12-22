@@ -8,7 +8,7 @@ self.addEventListener('push', (e) => {
   try { msg = e.data ? e.data.json() : {}; } catch { msg = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(msg.title || 'SolarShield Dispatch', {
     body: msg.body || '',
-    icon: '/icon-192.png',
+    icon: '/images/ss-dispatch-icon-192.png',
     badge: '/icon-192.png',
     tag: msg.tag || undefined,
     data: { url: msg.url || '/admin/' },

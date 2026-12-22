@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolarShield tint simulator</title>
+<meta name="claude:search" content="SolarShield's window tint simulator: spin a rendered car by dragging, tap any window, and hold film sample cards up to it to preview each shade. A tint-meter style readout shows the reading with a friendly Florida legal check. Black and yellow mobile tint shop styling, like a 3D car configurator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="img/ss.png">
+<style>
+:root{color-scheme:dark;--bg:#06101e;--card:#0b1a33;--card2:#0e2244;--line:#1c3a6e;--ink:#f8fafc;--dim:#a9bbd6;--y:#ffd000;--blue:#4db8ff;--ok:#4caf50;--bad:#ffb020}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{min-height:100vh;background:linear-gradient(135deg,#05070d 0%,#0a1c46 45%,#0736f8 130%) fixed}
+html,body{margin:0;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{display:flex;align-items:center;gap:12px;height:72px;padding:0 max(16px,3vw);border-bottom:1px solid #ffffff1a;background:#000000f2}
+.top img{height:40px;width:auto}
+.top a{margin-left:auto;background:var(--y);color:#000;text-decoration:none;font:800 italic 20px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;padding:10px 18px;border-radius:4px;box-shadow:0 6px 18px #ffd00033;white-space:nowrap}
+main{max-width:1280px;margin:0 auto;padding:18px max(16px,3vw) 36px;display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+@media(max-width:940px){main{grid-template-columns:minmax(0,1fr)}}
+.eye{font:700 italic 14px/1 "Barlow Condensed",sans-serif;color:var(--y);letter-spacing:.3em;text-transform:uppercase;margin:6px 0 8px}
+h1{font:800 italic clamp(38px,5.4vw,60px)/.95 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:-.01em;margin:0 0 6px}
+h1 span{color:var(--blue);text-shadow:0 0 18px #4db8ff73}
+.lede{margin:0 0 14px;color:var(--dim)}
+.stage{position:sticky;top:10px}
+@media(max-width:940px){.stage{position:static}}
+.car{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:16/9;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;
+  border:3px solid #fff;box-shadow:0 20px 50px #0007;background:linear-gradient(#f4f5f7 0%,#e9ecf1 58%,#d6dbe3 100%)}
+.car.drag{cursor:grabbing}
+.car canvas{position:absolute;inset:0;width:100%;height:100%;transform-origin:var(--ox,50%) var(--oy,50%);transition:transform .35s ease}
+.car.zoom canvas{transform:scale(1.85)}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:#3a3f48;font-weight:600;text-align:center;padding:16px}
+.bar{position:absolute;left:25%;right:25%;bottom:22px;height:4px;border-radius:2px;background:#0001;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:#111}
+.hint{position:absolute;left:12px;bottom:12px;background:#000000d9;color:#fff;padding:7px 12px;border-radius:8px;font:700 italic 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;pointer-events:none;transition:opacity .4s}
+.hint::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
+.nf{position:absolute;right:12px;top:12px;background:#000;color:var(--y);padding:4px 10px;border-radius:6px;font:800 italic 16px/1.2 "Barlow Condensed",sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+.nf.on{opacity:1}
+
+/* tint meter */
+.meter{margin-top:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.lcd{background:#c9d6b5;color:#1a2214;border-radius:8px;padding:6px 12px;min-width:118px;text-align:right;box-shadow:inset 0 2px 6px #0006;font:700 40px/1 "Barlow Condensed",sans-serif}
+.lcd small{display:block;font:600 11px/1.2 Inter,sans-serif;opacity:.7;text-align:left}
+.mid{display:grid;gap:2px}
+.mid b{font:800 italic 22px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.mid span{font-size:13px;color:var(--dim)}
+.lamp{display:grid;justify-items:center;gap:4px;font:800 italic 15px/1 "Barlow Condensed",sans-serif}
+.lamp i{width:22px;height:22px;border-radius:50%;background:#333;box-shadow:inset 0 -3px 4px #0005}
+.lamp.ok i{background:var(--ok);box-shadow:0 0 14px var(--ok)}
+.lamp.bad i{background:var(--bad);box-shadow:0 0 14px var(--bad)}
+.lamp.ok{color:var(--ok)}.lamp.bad{color:var(--bad)}
+.why{margin:8px 2px 0;font-size:13px;color:var(--dim);min-height:1.5em}
+.why.bad{color:#ff9a92}
+
+button,select{font:600 15px/1 Inter,sans-serif;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+select{font-size:16px;padding:0 10px;flex:1 1 140px}
+button:focus-visible,select:focus-visible,.car:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font:800 italic 26px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:0 0 12px}
+.side{display:grid;gap:14px}
+.styles{flex-wrap:nowrap}
+.styles button{flex:1 1 0;min-width:0;padding:0 6px;font:800 italic 19px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;border-radius:6px}
+.cab{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cab[hidden]{display:none}
+.cab button{flex:1;border:0;border-radius:0;background:var(--card2);font-weight:600}
+.cab button+button{border-left:1px solid var(--line)}
+.cab button[aria-pressed=true]{background:#ffd0001f;color:var(--y)}
+.cab button{font:700 italic 17px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.styles button[aria-pressed=true]{background:var(--y);color:#000;border-color:var(--y);box-shadow:0 6px 18px #ffd00033}
+.opts{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.opts .cab{margin:0;flex:1}
+.priv{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-weight:600}
+.priv i{flex:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .2s}
+.priv i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.priv[aria-pressed=true] i{background:var(--y)}
+.priv[aria-pressed=true] i::after{transform:translateX(18px)}
+
+/* windows */
+.wins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wins button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 12px;min-height:52px;line-height:1.2}
+.wins .short{display:none}
+.wins button em{font:800 italic 18px/1 "Barlow Condensed",sans-serif;color:var(--y);font-style:italic}
+.wins button i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok)}
+.wins button i.bad{background:var(--bad)}
+.wins button{flex-direction:column;justify-content:center;gap:4px;text-align:center;font-size:13px}
+.wins button[aria-pressed=true]{border-color:var(--y);background:#ffd0001f;box-shadow:inset 0 0 0 1px var(--y)}
+.wins button[aria-pressed=true]>span::before{content:"✓ ";color:var(--y);font-weight:800}
+.wins button em.off{color:var(--dim)}
+.est{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border-color:#ffd00066}
+.estl{display:grid;line-height:1}
+.estl small{font:700 italic 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--y)}
+.estl b{font:800 italic 34px/1 "Barlow Condensed",sans-serif;margin-top:3px}
+.estl span{font-size:12px;color:var(--dim)}
+.estm{font-size:12px;color:var(--dim);line-height:1.35}
+.estm b{color:var(--ink);font-weight:600}
+.book{background:var(--y);color:#000;text-decoration:none;font:800 italic 19px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;padding:12px 16px;border-radius:6px;white-space:nowrap}
+
+/* film sample cards */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.cards button{padding:0;min-height:0;border-radius:10px;overflow:hidden;display:grid;background:#fff;border:2px solid var(--line)}
+.cards button .g{aspect-ratio:16/9;position:relative;overflow:hidden;background:
+  radial-gradient(40% 45% at 74% 24%,#fffbe8 0%,#fff1b0 30%,#fff0 70%),
+  linear-gradient(180deg,#6fb0ff 0%,#a9d2ff 46%,#dfeefa 56%,#9fb58a 60%,#6f8a5a 100%)}
+.cards button .g::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(118deg,#fff0 26%,#ffffff55 34%,#fff0 44%,#fff0 56%,#ffffff26 61%,#fff0 67%)}
+.cards button .g::after{content:"";position:absolute;inset:0;background:#0b0d12;opacity:var(--d)}
+.cards button span{background:var(--card2);color:var(--ink);font:800 italic 20px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;padding:7px 0 8px}
+.cards button[aria-pressed=true]{border-color:var(--y)}
+.cards button[aria-pressed=true] span{background:var(--y);color:#000}
+.foot{font-size:13px;color:var(--dim);margin:12px 0 0}
+#hold{position:absolute;right:10px;bottom:10px;z-index:2;min-height:36px;background:#000000e0;border:1px solid #ffffff30;border-radius:999px;padding:0 16px;font:800 italic 16px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+#hold::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--y);margin-right:10px;vertical-align:0}
+@media(prefers-reduced-motion:reduce){.car canvas{transition:none}}
+/* phone: everything on one screen, no scrolling */
+@media(max-width:640px){
+  .top{height:46px;padding:0 12px}
+  .top img{height:28px}
+  .top a{font-size:15px;padding:7px 11px}
+  main{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px 10px 8px}
+  .stage,.side,.read,.head{display:contents}
+  .eye,.lede,.panel h2,.foot,h1{display:none}
+  .car{border-width:2px;border-radius:12px}
+  .hint{font-size:11px;padding:5px 9px;left:8px;top:8px;bottom:auto}
+  #hold{right:8px;bottom:8px;min-height:32px;font-size:14px;padding:0 12px}
+  .meter{margin:0;padding:6px 10px;gap:10px;border-radius:12px}
+  .lcd{font-size:26px;min-width:74px;padding:3px 8px}
+  .lcd small{font-size:9px}
+  .mid b{font-size:16px}
+  .mid span{font-size:11px}
+  .lamp{font-size:12px}.lamp i{width:15px;height:15px}
+  .why{margin:0 2px;font-size:11.5px;line-height:1.3;min-height:0}
+  .panel{padding:6px;border-radius:12px}
+  button{min-height:38px}
+  .styles button{font-size:16px}
+  .opts{margin-top:6px;gap:6px}.cab button{min-height:32px;font-size:15px}
+  .priv{min-height:32px;font-size:12px;padding:0 8px;gap:6px}
+  .priv i{width:38px;height:22px}.priv i::after{width:16px;height:16px}.priv[aria-pressed=true] i::after{transform:translateX(16px)}
+  .wins{grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:4px}
+  .wins button{gap:2px;padding:3px 1px;min-height:37px;font-size:10.5px;line-height:1.05}
+  .wins button[aria-pressed=true]>span::before{content:""}
+  .wins .long{display:none}.wins .short{display:inline}
+  .est{padding:5px 8px;gap:8px}.estl b{font-size:24px}.estl small{font-size:10px}.estl span{font-size:10.5px}
+  .estm{font-size:10.5px;line-height:1.25}
+  .book{font-size:16px;padding:10px 12px}
+  .wins button em{font-size:16px}
+  .wins button i{display:none}
+  .cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:5px}
+  .cards button{border-width:2px;border-radius:8px}
+  .cards button .g{aspect-ratio:3/2}
+  .cards button span{font-size:14px;padding:3px 0 4px}
+  .car{order:2}.meter{order:3}.why{order:4}.side>.panel:nth-child(1){order:5}.side>.panel:nth-child(2){order:6}.est{order:7}
+}
+
+/* ---- pro layout (desktop): wide stage, readouts under the car, controls on the right ---- */
+@media(min-width:941px){
+  main{max-width:1640px;grid-template-columns:minmax(0,1.85fr) minmax(380px,1fr);gap:24px;padding:20px max(20px,2.5vw) 28px;align-items:stretch}
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:14px}
+  .head .lede{margin:0 0 6px;max-width:34ch;text-align:right}
+  h1{font-size:clamp(40px,3.6vw,56px);margin:0}
+  .eye{margin:0 0 8px}
+  .car{aspect-ratio:auto;height:clamp(360px,calc(100vh - 318px),820px)}
+  .car canvas{object-fit:contain}
+  .read{margin-top:16px}
+  .read .meter{margin:0}
+  .read .why{margin:8px 2px 0}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .side>.panel:nth-child(2){flex:1;display:flex;flex-direction:column}
+  .side .cards{grid-template-rows:clamp(120px,calc(100vh - 770px),230px)}
+  .side .cards button{grid-template-rows:minmax(0,1fr) auto}
+  .side .cards button .g{aspect-ratio:auto}
+  .cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .cards button .g{aspect-ratio:3/4}
+  .cards button span{font-size:18px;padding:6px 0}
+}
+/* studio stage */
+.car{border:1px solid #ffffff59;box-shadow:0 30px 60px -20px #000c,0 0 0 6px #ffffff0d;
+  background:radial-gradient(120% 90% at 50% 38%,#ffffff 0%,#f1f3f6 45%,#dfe3ea 78%,#cdd3dc 100%)}
+.car::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;
+  background:linear-gradient(#0000,#00000008)}
+.panel{background:linear-gradient(180deg,#0f2246 0%,var(--card) 60%);box-shadow:inset 0 1px 0 #ffffff12,0 14px 30px -18px #000a}
+.meter{background:linear-gradient(180deg,#0f2246 0%,var(--card) 70%);box-shadow:inset 0 1px 0 #ffffff12}
+.est{background:linear-gradient(135deg,#13254a 0%,#0b1a33 60%);border-color:#ffd00080}
+.est .estl b{font-size:42px;color:var(--y)}
+
+/* estimate: both films side by side */
+.est{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:end}
+.esth{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.esth small{font:700 italic 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--y)}
+.rmv{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 10px;font-size:13px;background:transparent;border:0}
+.rmv i{width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;flex:none}
+.rmv i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.rmv[aria-pressed=true] i{background:var(--y)}.rmv[aria-pressed=true] i::after{transform:translateX(14px)}
+.tiers{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiers>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+.tiers>div:last-child{border-color:#ffd00080}
+.tiers span{display:grid;gap:3px}
+.tiers small{font:500 12px/1 Inter,sans-serif;color:var(--dim);text-transform:none}
+.tiers span{font:800 italic 19px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--ink)}
+.tiers b{font:800 italic 36px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.tiers>div:last-child b{color:var(--y)}
+.estm{display:grid;gap:2px;font-size:12.5px}
+.estm div{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:10px}
+.estm span{text-align:right}
+.estm span{color:var(--dim);white-space:nowrap}
+.estm .eh span{font-size:11px;opacity:.75}
+@media(max-width:640px){
+  .est{gap:4px 8px}.esth small{font-size:10px}.rmv{font-size:11px;min-height:26px}
+  .tiers{grid-column:1}.tiers>div{padding:3px 8px}.tiers small{display:none}.tiers b{font-size:22px}.tiers span{font-size:13px}
+  .est .book{grid-column:2;grid-row:2;align-self:stretch;display:flex;align-items:center}
+  .esth .rmv{min-height:22px}
+  .estm{display:none}
+}
+
+/* booking panel */
+button.book{border:0;min-height:0;cursor:pointer}
+.bk{position:fixed;inset:0;z-index:50;background:#020611b8;display:flex;justify-content:flex-end}
+.bk[hidden]{display:none}
+.bkp{width:min(540px,100%);height:100%;display:flex;flex-direction:column;background:linear-gradient(180deg,#0f2246 0%,#081428 100%);border-left:1px solid var(--line);box-shadow:-30px 0 60px #0009}
+.bkh{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.bkh b{font:800 italic 26px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;white-space:nowrap}
+.bkh ol{display:flex;gap:6px;margin:0 0 0 auto;padding:0;list-style:none}
+.bkh li{font:700 italic 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--dim);padding:5px 9px;border-radius:999px;border:1px solid var(--line)}
+.bkh li.on{background:var(--y);color:#000;border-color:var(--y)}
+.bkh li.did{color:var(--y);border-color:#ffd00066}
+.bkx{min-height:40px;width:40px;padding:0;font-size:17px;flex:none}
+.bkb{flex:1;overflow:auto;padding:18px}
+.bkb h3{font:800 italic 22px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:4px 0 10px}
+.bkjob{display:grid;gap:4px;background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.bkjob b{font-size:16px}.bkjob span{font-size:14px;color:var(--dim)}
+.bkfilms{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bkfilms button{position:relative;display:grid;gap:6px;align-content:start;text-align:left;padding:14px;min-height:0;border-radius:12px}
+.bkfilms b{font:800 italic 22px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.bkfilms strong{font:800 italic 36px/1 "Barlow Condensed",sans-serif;color:var(--y)}
+.bkfilms small{font:500 12px/1.3 Inter,sans-serif;color:var(--dim)}
+.bkfilms ul{margin:4px 0 0;padding-left:16px;font:400 13px/1.45 Inter,sans-serif;color:var(--dim)}
+.bkfilms i{position:absolute;top:12px;right:12px;font:800 italic 13px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;background:var(--y);color:#000;padding:3px 7px;border-radius:4px}
+.bkfilms button[aria-pressed=true],.bkdays button[aria-pressed=true],.bktimes button[aria-pressed=true]{border-color:var(--y);box-shadow:inset 0 0 0 1px var(--y);background:#ffd0001a}
+.bkdays{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
+.bkdays button{flex:none;width:64px;display:grid;justify-items:center;gap:3px;padding:9px 0;min-height:0}
+.bkdays b{font:800 italic 26px/1 "Barlow Condensed",sans-serif}
+.bkdays small{font-size:11px;color:var(--dim);min-height:1em}
+.bkdays button:disabled{opacity:.4;cursor:default}
+.bktimes{display:flex;flex-wrap:wrap;gap:8px}
+.bktimes button{flex:1 1 110px}
+#bkF{display:grid;gap:10px}
+.bk2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#bkF label{display:grid;gap:5px;font-size:13px;color:var(--dim)}
+#bkF input,#bkF textarea{font:16px Inter,sans-serif;color:var(--ink);background:#06101e;border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical}
+#bkF input:focus-visible,#bkF textarea:focus-visible{outline:2px solid var(--y);outline-offset:1px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.bkfine{font-size:13px;color:var(--dim)}
+.bkerr{color:#ffb4ab;font-size:14px}
+.bkdemo{font-size:13px;background:#4db8ff1a;border:1px solid #4db8ff55;border-radius:10px;padding:8px 12px;color:#cfe9ff;margin:0 0 12px}
+.bkf{display:flex;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+.bkn{background:var(--y);color:#000;border-color:var(--y);font:800 italic 21px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;padding:0 28px}
+.bkn:disabled{opacity:.45;cursor:default}
+.bkdone{text-align:center}.bkdone p{color:var(--dim)}
+.bkcheck{width:64px;height:64px;border-radius:50%;background:var(--y);color:#000;display:grid;place-items:center;font:900 34px/1 Inter,sans-serif;margin:20px auto 10px}
+.bkdone .bkjob{text-align:left;margin-top:14px}
+@media(max-width:640px){.bkh ol{display:none}.bkfilms{grid-template-columns:1fr 1fr}.bkfilms ul{font-size:12px;padding-left:14px}.bk2{grid-template-columns:1fr}.bkb{padding:14px}}
+@media(prefers-reduced-motion:reduce){.bk *{transition:none}}
+</style>
+</head>
+<body>
+<div class="top"><a href="https://solarshieldmobiletinting.com/" aria-label="SolarShield home"><img src="img/wordmark.webp" alt="SolarShield Mobile Tinting"></a><a href="https://solarshieldmobiletinting.com/contact.html?type=auto" target="_blank" rel="noopener">Get a quote ›</a></div>
+<main>
+  <section class="stage">
+    <div class="head"><div><p class="eye">Choose your shade</p>
+    <h1>Tint <span>simulator</span></h1></div>
+    <p class="lede">Spin the car, tap a window, then hold a film sample up to it.</p></div>
+    <div class="car" id="car" tabindex="0" aria-label="Car preview. Drag or use the arrow keys to spin, tap a window to pick it.">
+      <canvas id="cv"></canvas>
+      <div class="msg" id="msg">Loading the car…</div>
+      <div class="bar" id="bar"><i></i></div>
+      <span class="hint" id="hint">Drag to spin · tap a window · double-tap to zoom</span>
+      <span class="nf" id="nf">NO FILM</span>
+      <button id="hold">Hold to see no film</button>
+    </div>
+    <div class="read">
+    <div class="meter">
+      <div class="lcd" id="lcd"><small>VLT</small>30%</div>
+      <div class="mid"><b id="mname">Front side windows</b><span id="msub">Film rating</span></div>
+      <div class="lamp ok" id="lamp"><i></i><span>LEGAL</span></div>
+    </div>
+    <p class="why" id="why"></p>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="panel">
+      <h2>Your vehicle</h2>
+      <div class="row styles" id="styles"></div>
+      <div class="opts">
+        <div class="cab" id="cab" role="group" aria-label="Truck cab" hidden><button data-cab="truck">Crew cab</button><button data-cab="single">Single cab</button></div>
+        <div class="cab" id="size" role="group" aria-label="SUV size" hidden><button data-size="small">Small</button><button data-size="large">Large</button></div>
+        <button class="priv" id="priv" aria-pressed="false"><span>Privacy glass in back</span><i></i></button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Film</h2>
+      <div class="wins" id="wins"></div>
+      <div class="cards" id="cards"></div>
+      <p class="foot">Tap side windows to group them (tap again to unselect); the windshield, visor strip and sunroof each get their own shade. The number is how much light gets through: lower is darker.</p>
+    </div>
+    <div class="panel est" id="est">
+      <div class="esth"><small>Your estimate</small><button class="rmv" id="rmv" aria-pressed="false">Old tint removal<i></i></button></div>
+      <div class="tiers" id="tiers"></div>
+      <div class="estm" id="estLines"></div>
+      <button class="book" id="book">Book ›</button>
+    </div>
+  </section>
+</main>
+
+<div class="bk" id="bk" hidden>
+  <div class="bkp" role="dialog" aria-modal="true" aria-labelledby="bkT">
+    <div class="bkh"><b>Book your tint</b><ol id="bkSteps"></ol><button id="bkX" class="bkx" aria-label="Close">✕</button></div>
+    <div class="bkb" id="bkB"></div>
+    <div class="bkf"><button id="bkBack">‹ Back</button><button id="bkNext" class="bkn">Next</button></div>
+  </div>
+</div>
+<script>
+{
+const ANG = [0,30,60,90,120,150,180,210,240,270,300,330];
+const SHADES = [null, 70, 50, 30, 15, 5];
+const STYLES = [
+  {id:"sedan", label:"Sedan", mpv:false, sun:true},
+  {id:"suv", label:"SUV", mpv:true, factory:20, sun:true},     // rear doors, quarter glass + liftgate glass come ~20% from the factory
+  {id:"truck", label:"Truck", mpv:true, factory:20},   // quad cab rear doors + back glass come ~20% from the factory
+  {id:"single", label:"Single cab", mpv:true, sub:"truck", twoDoor:true},          // regular cab: back glass usually clear from the factory
+  {id:"coupe", label:"Coupe", mpv:false, twoDoor:true},
+];
+// every window a customer can pick; mask channel: A = maskA (r,g,b), M = maskB (r,g,b)
+const WINS = [
+  {k:"front", title:"Front doors", short:"Front", full:"Front side windows"},
+  {k:"rear",  title:"Rear doors",  short:"Rear",  full:"Rear door windows"},
+  {k:"back",  title:"Back glass",  short:"Back",  full:"Back glass"},
+  {k:"ws",    title:"Windshield",  short:"Wind- shield", full:"Windshield"},
+  {k:"strip", title:"Visor strip", short:"Visor", full:"Windshield visor strip"},
+  {k:"sun",   title:"Sunroof",     short:"Roof",  full:"Sunroof"},
+];
+const winsFor = st => WINS.filter(w => !(w.k==="rear" && st.twoDoor) && !(w.k==="sun" && !st.sun));
+const style = () => STYLES.find(s=>s.id===S.style);
+const S = {film:"ceramic", strip_old:false, style:"sedan", ang:2, sel:["front"], focus:"front", priv:null, size:"large", shade:{front:30, rear:15, back:15, ws:null, strip:null, sun:null}};
+try{const s=JSON.parse(localStorage.getItem("ss-tint6")||"{}"); if(s.shade) Object.assign(S,s);}catch(e){}
+const save = () => { try{localStorage.setItem("ss-tint6", JSON.stringify(S))}catch(e){} };
+const $ = id => document.getElementById(id);
+const box = $("car"), cv = $("cv");
+let nofilm = false, flash = 0;
+
+// ---------- WebGL: film = black + (clear - black) * transmission, per window mask ----------
+const gl = cv.getContext("webgl", {premultipliedAlpha:true});
+const VS = `attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
+const FS = `precision mediump float; varying vec2 uv;
+uniform sampler2D C,B,A,M; uniform vec3 tA; uniform vec3 tB; uniform float nf; uniform vec3 selA; uniform vec3 selB; uniform float fl;
+void main(){
+  vec4 c=texture2D(C,uv), b=texture2D(B,uv), a=texture2D(A,uv), m=texture2D(M,uv);
+  vec3 wa=a.rgb*a.a; vec3 wb=m.rgb*m.a;
+  float ws=wa.r+wa.g+wa.b+wb.r+wb.g+wb.b;
+  float tt=mix(dot(wa,tA)+dot(wb,tB)+(1.-min(1.,ws)),1.,nf);
+  vec3 col = ws<.004 ? c.rgb : b.rgb*(.4+.6*tt)+(c.rgb-b.rgb)*tt;
+  float s=dot(wa,selA)+dot(wb,selB);
+  col=mix(col,vec3(1.,.816,0.),s*.45*fl);   // brief flash on tap only, no lasting tint
+  // fade the floor shadow out before the picture's edges so it never ends in a hard line (the car itself stays solid)
+  float edge=smoothstep(0.,.14,uv.x)*smoothstep(1.,.86,uv.x)*smoothstep(0.,.08,uv.y)*smoothstep(1.,.8,uv.y);
+  float al=mix(c.a*edge,c.a,smoothstep(.55,.9,c.a));
+  gl_FragColor=vec4(clamp(col,0.,1.)*al,al);
+}`;
+let U = {}, TEX = [];
+if(gl){
+  const sh = (t,src)=>{const s=gl.createShader(t); gl.shaderSource(s,src); gl.compileShader(s); return s;};
+  const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER,VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog,"p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  ["C","B","A","M","tA","tB","nf","selA","selB","fl"].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+  ["C","B","A","M"].forEach((n,i)=>{ const t=gl.createTexture(); gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,t);
+    [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([k,v])=>gl.texParameteri(gl.TEXTURE_2D,k,v));
+    gl.uniform1i(U[n], i); TEX.push(t); });
+}
+
+// ---------- frames ----------
+const cars = {};
+const img = src => new Promise((ok,no)=>{const i=new Image(); i.decoding="async"; i.onload=()=>ok(i); i.onerror=()=>no(src); i.src=src;});
+async function loadCar(style){
+  if(cars[style]) return;
+  const bar = $("bar"), fill = bar.firstElementChild; bar.style.display="block";
+  const kinds = ["clear","black","maskA","maskB"]; let done = 0; const total = ANG.length*4;
+  const order = [S.ang, ...ANG.map((_,i)=>i).filter(i=>i!==S.ang)];
+  const frames = new Array(ANG.length);
+  for(const i of order){
+    const set = await Promise.all(kinds.map(k=>img(`img/${style}/a${ANG[i]}_${k}.webp`).then(x=>{done++; fill.style.width=(done/total*100)+"%"; return x;})));
+    frames[i] = {C:set[0],B:set[1],A:set[2],M:set[3]};
+    if(i===order[0]){ cars[style] = frames; if(style===S.style){ $("msg").style.display="none"; draw(); } }
+  }
+  bar.style.display="none";
+}
+let shown = null;
+function upload(){
+  const f = (cars[S.style]||[])[S.ang]; if(!f || !gl) return false;
+  if(shown===f) return true;
+  if(cv.width!==f.C.naturalWidth){ cv.width=f.C.naturalWidth; cv.height=f.C.naturalHeight; gl.viewport(0,0,cv.width,cv.height); }
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  [f.C,f.B,f.A,f.M].forEach((im,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,TEX[i]); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im); });
+  shown = f; return true;
+}
+const T = v => v==null ? 1 : Math.min(1, Math.pow(v/88, .95));
+// dark rear glass: SUVs/trucks have it from the factory; the switch covers one-offs (older film, single cabs)
+const hasPriv = () => !!S.priv;   // factory privacy only when the customer turns it on
+const fac = () => hasPriv() ? 20 : null;
+// what a tint meter reads on the rear glass: factory privacy glass x film
+const rearVLT = (v,k) => { const F = (k==="rear" && style().twoDoor) ? null : fac(); return F==null ? v : v==null ? F : Math.round(F*v/100); };
+function draw(){
+  if(!gl || !upload()) return;
+  const sh = S.shade, on = k => S.sel.includes(k) ? 1 : 0;
+  const f = (k) => T(nofilm ? (k==="rear"||k==="back" ? rearVLT(null,k) : null) : (k==="rear"||k==="back" ? rearVLT(sh[k],k) : sh[k]));
+  gl.uniform3f(U.tA, f("front"), f("rear"), f("back"));
+  gl.uniform3f(U.tB, f("ws"), f("strip"), f("sun"));
+  gl.uniform1f(U.nf, 0);
+  gl.uniform3f(U.selA, on("front"), on("rear"), on("back"));
+  gl.uniform3f(U.selB, on("ws"), on("strip"), on("sun"));
+  gl.uniform1f(U.fl, flash);
+  gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+function pulse(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const t0 = performance.now();
+  const step = now => { const k=(now-t0)/700; flash = k>=1?0:Math.sin(Math.PI*k); draw(); if(k<1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+async function show(){
+  shown = null; $("msg").style.display="grid"; $("msg").textContent="Loading the car…";
+  if(gl){ gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); } else { $("msg").textContent="This browser can't show the 3D preview."; return; }
+  try{ await loadCar(S.style); if(cars[S.style]){ $("msg").style.display="none"; draw(); } }
+  catch(e){ if(!cars[S.style]) $("msg").textContent="This vehicle is still being rendered."; }
+}
+
+// ---------- tap a window ----------
+const pick = document.createElement("canvas"), pc = pick.getContext("2d", {willReadFrequently:true});
+pick.width = pick.height = 1;
+function windowAt(ev){
+  const f = (cars[S.style]||[])[S.ang]; if(!f) return null;
+  const r = cv.getBoundingClientRect(), k = Math.min(r.width/cv.width, r.height/cv.height);   // canvas is letterboxed (object-fit:contain)
+  const dw = cv.width*k, dh = cv.height*k;
+  const x = (ev.clientX-r.left-(r.width-dw)/2)/dw, y = (ev.clientY-r.top-(r.height-dh)/2)/dh;
+  if(x<0||y<0||x>1||y>1) return null;
+  const read = im => { pc.clearRect(0,0,1,1); pc.drawImage(im, x*im.naturalWidth-.5, y*im.naturalHeight-.5, 1, 1, 0, 0, 1, 1); return pc.getImageData(0,0,1,1).data; };
+  const a = read(f.A), m = read(f.M);
+  const w = [["front",a[0]*a[3]],["rear",a[1]*a[3]],["back",a[2]*a[3]],["ws",m[0]*m[3]],["strip",m[1]*m[3]],["sun",m[2]*m[3]]].sort((p,q)=>q[1]-p[1]);
+  return w[0][1] > 255*60 ? w[0][0] : null;
+}
+
+// ---------- spin ----------
+let drag = null, lastTap = 0;
+box.addEventListener("pointerdown", e=>{ if(e.button===0) drag={x:e.clientX, y:e.clientY, a:S.ang, moved:false, id:e.pointerId}; });
+box.addEventListener("pointermove", e=>{
+  if(!drag) return;
+  const dx = e.clientX-drag.x;
+  if(!drag.moved && Math.abs(dx)>6 && Math.abs(dx)>Math.abs(e.clientY-drag.y)){ drag.moved=true; box.classList.add("drag"); box.setPointerCapture(drag.id); $("hint").style.opacity=0; }
+  if(drag.moved){
+    const step = Math.max(22, box.clientWidth/20);
+    const n = ((drag.a - Math.round(dx/step)) % ANG.length + ANG.length) % ANG.length;
+    if(n!==S.ang){ S.ang=n; draw(); }
+  }
+});
+const endDrag = e=>{
+  if(!drag) return;
+  box.classList.remove("drag");
+  if(!drag.moved && e.type==="pointerup"){
+    const now = performance.now();
+    if(now-lastTap < 320){
+      const r = box.getBoundingClientRect();
+      box.style.setProperty("--ox", ((e.clientX-r.left)/r.width*100)+"%"); box.style.setProperty("--oy", ((e.clientY-r.top)/r.height*100)+"%");
+      box.classList.toggle("zoom"); lastTap = 0;
+    } else {
+      lastTap = now;
+      const g = windowAt(e);
+      if(g){ toggle(g); }
+    }
+  }
+  drag = null; save();
+};
+box.addEventListener("pointerup", endDrag); box.addEventListener("pointercancel", endDrag);
+box.addEventListener("keydown", e=>{
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); S.ang=(S.ang+(e.key==="ArrowLeft"?1:-1)+ANG.length)%ANG.length; draw(); save(); }
+});
+
+// ---------- Florida check ----------
+function law(key){
+  const st = style(), v = S.shade[key];
+  if((key==="rear"||key==="back") && rearVLT(null,key)!=null) { const F = rearVLT(null,key), r = rearVLT(v,key), min = st.mpv ? 6 : 15;
+    if(v==null) return [true, `Privacy glass, about ${F}%. Film goes on top of it.`];
+    return r>=min ? [true, `About ${r}% with the ${F}% privacy glass. Legal in Florida (${min}% or lighter).`]
+                  : [false, `About ${r}% with the ${F}% privacy glass, darker than Florida's ${min}% street limit. Ask us about a medical exemption or a lighter film.`]; }
+  if(v==null) return [true,"No film on this glass."];
+  if(key==="ws") return v>=70 ? [true,"A light, clear film for heat. Ask us what's allowed on your windshield."] : [false,"Florida allows dark windshield tint only as a strip above the AS-1 line. Ask us about the visor strip or a light heat-blocking film."];
+  if(key==="strip") return [true,"Allowed in Florida above the AS-1 line, as long as it isn't reflective."];
+  if(key==="sun") return [true,"Sunroofs have no Florida limit. Any shade is fine."];
+  if(key==="front") return v>=28 ? [true, v===30?"Right at Florida's limit for front side windows (28%).":"Legal for front side windows in Florida (28% or lighter)."]
+                                 : [false,"Darker than Florida's 28% street limit for front side windows. Ask us: many drivers qualify for a medical exemption."];
+  const min = st.mpv ? 6 : 15, kind = st.mpv ? "SUVs, trucks and vans" : "cars";
+  return v>=min ? [true, `Legal in Florida: rear glass on ${kind} must let in at least ${min}%.`]
+                : [false, `Darker than Florida's ${min}% street limit for rear glass on ${kind}. Ask us about a medical exemption.`];
+}
+
+// ---------- prices + booking: the owner's live setup on his site, today's copy anywhere else ----------
+const LIVE = /(^|\.)solarshieldmobiletinting\.com$/.test(location.hostname);
+let CFG = {online:{enabled:true, auto_confirm:true},
+  auto:{vehicles:[{id:"truck",name:"Sedan/Coupe",carbon:225,ceramic:325,minutes:120},{id:"sedan",name:"Single/Extended Cab Truck",carbon:205,ceramic:295,minutes:120},{id:"crew",name:"4-Door Truck",carbon:235,ceramic:335,minutes:120},{id:"suv",name:"Wagon / Small SUV",carbon:275,ceramic:375,minutes:120},{id:"van",name:"Large SUV / Minivan",carbon:325,ceramic:425,minutes:120}],
+    fronts_only:{carbon:125,ceramic:185,minutes:60},
+    addons:[{id:"windshield",name:"Windshield",carbon:125,ceramic:185,minutes:90},{id:"strip",name:"Windshield strip (visor)",carbon:40,ceramic:40,minutes:30},{id:"sunroof",name:"Sunroof",carbon:50,ceramic:75,minutes:30},{id:"removal",name:"Old tint removal",carbon:125,ceramic:125,minutes:120}],
+    films:[{id:"carbon",name:"Carbon",perks:["Blocks heat + glare","Won't fade purple","No phone/GPS interference"]},{id:"ceramic",name:"Ceramic",perks:["Our best heat rejection","Up to 98% infrared blocked","Clearest view day + night"],best:true}]}};
+let PRICE = CFG.auto, PQ = null;   // PQ = the site's own price code, so the sim and the booking can never disagree
+fetch("/api/book/config",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{ if(d && d.auto && d.auto.vehicles){ CFG=d; PRICE=d.auto; render(); } }).catch(()=>{});
+if(LIVE) import("/js/pricing.js").then(m=>{ PQ=m.quote; render(); }).catch(()=>{});
+const VARIES = ["removal"];   // priced on site, like his quote page
+const MATCH = {sedan:/sedan|coupe/i, coupe:/sedan|coupe/i, single:/single|extended/i, truck:/4.?door|crew/i};
+function vehiclePrice(){
+  const re = S.style==="suv" ? (S.size==="small" ? /small suv|wagon/i : /large suv|minivan/i) : MATCH[S.style];
+  return (PRICE.vehicles||[]).find(v=>re.test(v.name));
+}
+const sideKeys = () => style().twoDoor ? ["front","back"] : ["front","rear","back"];
+// the same answers his quote page sends to the booking server
+function answers(){
+  const st = style(), sh = S.shade, on = k => sh[k]!=null, side = sideKeys();
+  const n = side.filter(on).length, frontsOnly = n===1 && on("front");
+  const back = st.twoDoor ? sh.back : (sh.rear ?? sh.back);
+  const addons = [], addon_shades = {};
+  [["ws","windshield"],["strip","strip"],["sun","sunroof"]].forEach(([k,id])=>{ if(on(k) && (k!=="sun" || st.sun)){ addons.push(id); addon_shades[id]=sh[k]; } });
+  if(S.strip_old) addons.push("removal");
+  const v = vehiclePrice();
+  return {kind:"auto", cars:[{vehicle: v ? v.id : null, coverage: frontsOnly ? "fronts" : "full", addons,
+    front_shade: on("front") ? sh.front : null, back_shade: frontsOnly ? null : (back ?? null), addon_shades}]};
+}
+function estimate(){
+  const on = k => S.shade[k]!=null, side = sideKeys(), n = side.filter(on).length;
+  const a = answers().cars[0];
+  if(PQ && n){ const q = PQ(CFG, answers());
+    if(!q.error) return {lines:q.lines.map(l=>({desc:/: all side \+ back windows$/.test(l.desc) ? "All sides + back" : l.desc.replace(/ \(price varies per job\)$/,""), carbon:+l.carbon||0, ceramic:+l.ceramic||0, varies:!!l.varies})), minutes:q.minutes||0}; }
+  const v = vehiclePrice(), lines = []; let minutes = 0;
+  const add = (desc,p,varies) => { if(!p) return; lines.push({desc, carbon:varies?0:+p.carbon||0, ceramic:varies?0:+p.ceramic||0, varies:!!varies}); minutes += +p.minutes||0; };
+  if(n) a.coverage==="fronts" ? add("2 front doors", PRICE.fronts_only) : add(n===side.length ? "All sides + back" : "All sides + back (full set price)", v);
+  for(const ad of PRICE.addons||[]) if(a.addons.includes(ad.id)) add(ad.name, ad, VARIES.includes(ad.id));
+  return {lines, minutes};
+}
+// side glass (front, rear, back) can be picked together; windshield, visor strip and sunroof each stand alone
+const group = k => ["front","rear","back"].includes(k) ? "sides" : k;
+function toggle(k){
+  const i = S.sel.indexOf(k);
+  if(i<0){ if(S.sel.some(x=>group(x)!==group(k))) S.sel=[]; S.sel.push(k); S.focus=k; } else { S.sel.splice(i,1); if(S.focus===k) S.focus = S.sel[S.sel.length-1] || k; }
+  render(); pulse();
+}
+
+
+const dark = v => v==null ? 0 : (1 - T(v)) * .97;
+function render(){
+  const st = style(), list = winsFor(st);
+  S.sel = S.sel.filter(k=>list.some(w=>w.k===k));
+  if(!list.some(w=>w.k===S.focus)) S.focus = S.sel[0] || "front";
+  const k = S.focus, v = S.shade[k], [ok, why] = law(k);
+  const rf = (k==="rear"||k==="back") && rearVLT(null,k)!=null, shownV = rf ? rearVLT(v,k) : v;
+  $("lcd").innerHTML = `<small>VLT</small>${shownV==null?"--":shownV+"%"}`;
+  $("mname").textContent = WINS.find(w=>w.k===k).full;
+  $("msub").textContent = rf ? (v==null ? `Privacy glass ${rearVLT(null,k)}%` : `Privacy ${rearVLT(null,k)}% + ${v}% film`) : v==null ? "No film" : "Carbon or ceramic film";
+  const lamp = $("lamp"); lamp.className = "lamp " + (ok?"ok":"bad"); lamp.lastElementChild.textContent = ok ? "LEGAL" : "ASK US";
+  const w = $("why"); w.textContent = S.sel.length ? why : "Tap a window on the car or below to select it."; w.className = "why" + (ok?"":" bad");
+  $("wins").style.setProperty("--n", list.length);
+  $("wins").innerHTML = list.map(g=>{ const s=S.shade[g.k], good=law(g.k)[0], priv=(g.k==="rear"||g.k==="back") && rearVLT(null,g.k)!=null;
+    return `<button data-g="${g.k}" aria-pressed="${S.sel.includes(g.k)}"><span><span class="long">${g.title}</span><span class="short">${g.short}</span></span><em class="${s==null?"off":""}">${s==null ? (priv ? "Privacy" : "None") : s+"%"}</em></button>`; }).join("");
+  const sh = S.sel.map(x=>S.shade[x]), same = sh.length && sh.every(x=>x===sh[0]) ? sh[0] : undefined;
+  $("cards").innerHTML = SHADES.map(s=>`<button data-v="${s??""}" aria-pressed="${s===same}" aria-label="${s==null?"No film":s+"% film"}"><div class="g" style="--d:${dark(s).toFixed(3)}"></div><span>${s==null?"None":s+"%"}</span></button>`).join("");
+  const L = estimate().lines, tot = f => L.reduce((n,l)=>n+l[f],0);
+  $("tiers").innerHTML = [["carbon","Carbon","Standard"],["ceramic","Ceramic","Premium"]].map(([f,n,q])=>`<div><span>${n}<small>${q}</small></span><b>$${L.length?tot(f):0}</b></div>`).join("");
+  $("estLines").innerHTML = L.length ? `<div class="eh"><b></b><span>Carbon</span><span>Ceramic</span></div>` + L.map(l=>l.varies ? `<div><b>${l.desc}</b><span>On site</span><span>On site</span></div>` : `<div><b>${l.desc}</b><span>$${l.carbon}</span><span>$${l.ceramic}</span></div>`).join("") : "<div>Pick a shade to see prices.</div>";
+  $("rmv").setAttribute("aria-pressed", !!S.strip_old);
+  $("size").hidden = S.style!=="suv";
+  $("size").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.size===S.size));
+  const fam = STYLES.find(s=>s.id===S.style).sub || S.style;   // single cab lives under Truck
+  $("styles").innerHTML = STYLES.filter(s=>!s.sub).map(s=>`<button data-style="${s.id}" aria-pressed="${s.id===fam}">${s.label}</button>`).join("");
+  $("cab").hidden = fam!=="truck";
+  $("priv").setAttribute("aria-pressed", hasPriv());
+  $("cab").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.cab===S.style));
+  draw(); save();
+}
+// ---------- booking panel: his quote page's steps, already filled in from the sim ----------
+// On his site it reads his real open times and books through /api/book (the server re-prices it).
+// Anywhere else (the test link) it is a practice run with sample times and nothing is sent.
+const B = {step:0, film:null, days:null, daysFor:"", date:null, time:null, c:{name:"",phone:"",address:"",email:"",notes:""}, sending:false, err:"", result:null};
+const BSTEPS = ["Film","Day","Details","Done"];
+const money = n => "$" + Number(n||0).toLocaleString("en-US");
+const hx = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const bkDay = s => new Date(s+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"short",day:"numeric"});
+const bkFilms = () => (CFG.auto && CFG.auto.films && CFG.auto.films.length) ? CFG.auto.films : [{id:"carbon",name:"Carbon"},{id:"ceramic",name:"Ceramic",best:true}];
+const bkFilmName = () => (bkFilms().find(f=>f.id===B.film)||{}).name || "";
+const bkContactOk = () => B.c.name.trim().length>1 && B.c.phone.replace(/\D/g,"").length>=10 && B.c.address.trim().length>=6;
+function jobText(){   // vehicle + every window and its shade + extras: what the customer confirms and what Drew gets
+  const st = style(), sh = S.shade, rows = [];
+  const label = st.id==="single" ? "Single cab truck" : st.id==="truck" ? "Crew cab truck" : st.id==="suv" ? (S.size==="small" ? "Small SUV" : "Large SUV") : st.label;
+  winsFor(st).forEach(w=>{ if(sh[w.k]!=null) rows.push(w.title + " " + sh[w.k] + "%"); });
+  if(hasPriv()) rows.push("factory privacy glass in back");
+  if(S.strip_old) rows.push("old tint removal");
+  return {label, rows};
+}
+const simNotes = () => { const j = jobText(); return "From the tint simulator: " + j.label + ". " + j.rows.join(", ") + "."; };
+function sampleDays(){
+  const out = [], t = new Date();
+  for(let i=1;i<=14;i++){
+    const d = new Date(t.getFullYear(), t.getMonth(), t.getDate()+i), shut = d.getDay()===0;
+    const iso = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    out.push({date:iso, status: shut ? "closed" : "open", times: shut ? [] : [{t:"08:00",label:"8:00 AM"},{t:"10:30",label:"10:30 AM"},{t:"13:00",label:"1:00 PM"}]});
+  }
+  return out;
+}
+function bkLoadDays(){
+  const key = "kind=auto&count=1&minutes=" + estimate().minutes;
+  if(B.daysFor===key) return;
+  B.daysFor = key; B.days = null;
+  if(!LIVE){ B.days = sampleDays(); return; }
+  fetch("/api/book/days?"+key).then(r=>r.json()).then(d=>{ B.days = d.days || []; bkRender(); }).catch(()=>{ B.days = []; bkRender(); });
+}
+function bkRender(){
+  const L = estimate().lines, tot = f => L.reduce((n,l)=>n+l[f],0), varies = L.some(l=>l.varies), j = jobText();
+  const noSides = !sideKeys().some(k=>S.shade[k]!=null);
+  $("bkSteps").innerHTML = BSTEPS.map((x,i)=>`<li class="${i===B.step?"on":i<B.step?"did":""}">${x}</li>`).join("");
+  let html = "", ok = false, next = "Next";
+  if(B.step===0){
+    html = `<h3 id="bkT">Your job</h3>
+      <div class="bkjob"><b>${hx(j.label)}</b><span>${j.rows.length ? j.rows.map(hx).join(" · ") : "No windows picked yet"}</span></div>
+      ${noSides ? `<p class="bkerr">Online booking covers the side windows. For just a windshield or visor strip, call or text (727) 598-TINT and we'll set it up.</p>`
+      : `<h3>Pick your film</h3>
+      <div class="bkfilms">${bkFilms().map(f=>`<button data-bkf="${hx(f.id)}" aria-pressed="${B.film===f.id}">${f.best?"<i>Best</i>":""}<b>${hx(f.name)}</b><strong>${money(tot(f.id))}</strong>${varies?"<small>+ removal, priced on site</small>":""}${(f.perks||[]).length?`<ul>${f.perks.map(x=>`<li>${hx(x)}</li>`).join("")}</ul>`:""}</button>`).join("")}</div>
+      <p class="bkfine">Same shade either way. Includes: ${L.map(l=>hx(l.desc)).join(" · ")}.</p>`}`;
+    ok = !noSides && !!B.film;
+  } else if(B.step===1){
+    bkLoadDays();
+    if(!B.days) html = `<h3 id="bkT">Pick a day</h3><p class="bkfine">Checking the schedule…</p>`;
+    else {
+      const sel = B.days.find(d=>d.date===B.date && d.status==="open");
+      html = `<h3 id="bkT">Pick a day</h3>
+        ${LIVE ? "" : `<p class="bkdemo">Practice booking: these are sample times. On the website they're Drew's real open times.</p>`}
+        <div class="bkdays">${B.days.map(d=>{ const dt = new Date(d.date+"T12:00:00Z");
+          return `<button data-bkd="${d.date}" aria-pressed="${B.date===d.date}" ${d.status!=="open"?"disabled":""}><small>${dt.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short"})}</small><b>${dt.getUTCDate()}</b><small>${d.status==="open"?"":d.status==="full"?"Full":"Closed"}</small></button>`; }).join("")}</div>
+        ${B.days.some(d=>d.status==="open") ? "" : `<p class="bkerr">No open times online right now. Call or text (727) 598-TINT and we'll fit you in.</p>`}
+        ${sel ? `<h3>Start time</h3><div class="bktimes">${sel.times.map(t=>`<button data-bkt="${hx(t.t)}" aria-pressed="${B.time===t.t}">${hx(t.label)}</button>`).join("")}</div>` : `<p class="bkfine">Tap a day to see open times.</p>`}`;
+      ok = !!(sel && sel.times.some(t=>t.t===B.time));
+    }
+  } else if(B.step===2){
+    const c = B.c, d = (B.days||[]).find(x=>x.date===B.date), t = d && d.times.find(x=>x.t===B.time);
+    html = `<h3 id="bkT">Where do we come?</h3>
+      <div class="bkjob"><b>${money(tot(B.film))} · ${hx(bkFilmName())}</b><span>${hx(bkDay(B.date))} · start ${hx(t ? t.label : "")}</span></div>
+      <form id="bkF" onsubmit="return false">
+        <div class="bk2"><label>Name<input id="bkName" autocomplete="name" value="${hx(c.name)}" required></label>
+        <label>Mobile<input id="bkPhone" type="tel" inputmode="tel" autocomplete="tel" value="${hx(c.phone)}" required></label></div>
+        <label>Address we come to<input id="bkAddr" autocomplete="street-address" placeholder="Street, city" value="${hx(c.address)}" required></label>
+        <label>Email (optional)<input id="bkEmail" type="email" autocomplete="email" value="${hx(c.email)}"></label>
+        <label>Anything we should know? (optional)<textarea id="bkNotes" rows="2" placeholder="Gate code, garage available…">${hx(c.notes)}</textarea></label>
+        <div class="hp" aria-hidden="true"><label>Website<input id="bkWeb" tabindex="-1" autocomplete="off"></label></div>
+      </form>
+      <p class="bkfine">By booking you agree we can call or text this number about your appointment. Msg &amp; data rates may apply. Reply STOP to opt out.</p>
+      ${B.err ? `<p class="bkerr">${hx(B.err)}</p>` : ""}`;
+    ok = bkContactOk() && !B.sending;
+    next = B.sending ? "Booking…" : LIVE ? "Book it" : "Book it (practice)";
+  } else {
+    const r = B.result || {}, done = r.status==="confirmed";
+    html = `<div class="bkdone"><div class="bkcheck">✓</div>
+      <h3 id="bkT">${LIVE ? (done ? "You're booked!" : "Request sent!") : "Practice booking done"}</h3>
+      <p>${LIVE ? (done ? "We'll text you the day before to confirm." : "Your time is held. We'll call or text shortly to confirm it.") : "Nothing was sent. On the website this books the real appointment, and Drew gets the full job: vehicle, every window and its shade, film and extras."}</p>
+      <div class="bkjob"><b>${hx(r.price || money(tot(B.film)))} · ${hx(bkFilmName())}</b><span>${hx(r.when || bkDay(B.date))}</span><span>${hx(j.label)}: ${j.rows.map(hx).join(" · ")}</span></div></div>`;
+    ok = true; next = "Done";
+  }
+  $("bkB").innerHTML = html;
+  $("bkBack").style.visibility = B.step>0 && B.step<3 ? "visible" : "hidden";
+  $("bkNext").textContent = next; $("bkNext").disabled = !ok;
+}
+async function bkSubmit(){
+  const notes = (B.c.notes.trim() ? B.c.notes.trim() + "\n" : "") + simNotes();
+  if(!LIVE){ B.result = null; B.step = 3; bkRender(); return; }
+  B.sending = true; B.err = ""; bkRender();
+  try{
+    const res = await fetch("/api/book", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({answers:answers(), film:B.film, date:B.date, start:B.time, name:B.c.name, phone:B.c.phone, address:B.c.address, email:B.c.email, notes, website:($("bkWeb")||{}).value||""})});
+    const d = await res.json().catch(()=>({}));
+    if(!res.ok){ B.err = d.error || "Something went wrong. Please call or text (727) 598-TINT."; if(d.refresh){ B.daysFor = ""; B.time = null; B.step = 1; } }
+    else { B.result = d; B.step = 3; }
+  }catch(e){ B.err = "No connection. Please try again, or call or text (727) 598-TINT."; }
+  B.sending = false; bkRender();
+}
+function openBk(){ B.step = 0; B.err = ""; B.result = null; $("bk").hidden = false; document.body.style.overflow = "hidden"; bkRender(); $("bkX").focus(); }
+function closeBk(){ $("bk").hidden = true; document.body.style.overflow = ""; $("book").focus(); }
+$("bk").addEventListener("click", e=>{
+  if(e.target===$("bk")){ closeBk(); return; }
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.bkf){ B.film = b.dataset.bkf; bkRender(); }
+  else if(b.dataset.bkd){ B.date = b.dataset.bkd; B.time = null; bkRender(); }
+  else if(b.dataset.bkt){ B.time = b.dataset.bkt; bkRender(); }
+  else if(b.id==="bkX") closeBk();
+  else if(b.id==="bkBack"){ B.step = Math.max(0, B.step-1); B.err = ""; bkRender(); }
+  else if(b.id==="bkNext"){ if(B.step===2) bkSubmit(); else if(B.step===3) closeBk(); else { B.step++; bkRender(); } }
+});
+$("bkB").addEventListener("input", e=>{
+  const f = {bkName:"name", bkPhone:"phone", bkAddr:"address", bkEmail:"email", bkNotes:"notes"}[e.target.id];
+  if(f){ B.c[f] = e.target.value; $("bkNext").disabled = !bkContactOk() || B.sending; }
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !$("bk").hidden) closeBk(); });
+
+document.addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b || b.closest("#bk")) return;
+  if(b.id==="book"){ openBk(); }
+  else if(b.dataset.g){ toggle(b.dataset.g); }
+  else if(b.closest("#cards")){
+    if(!S.sel.length){ $("why").textContent="Tap a window first, then pick its shade."; return; }
+    const val = b.dataset.v==="" ? null : +b.dataset.v; S.sel.forEach(k=>S.shade[k]=val); render(); }
+  else if(b.dataset.size){ S.size=b.dataset.size; render(); }
+  else if(b.id==="rmv"){ S.strip_old=!S.strip_old; render(); }
+  else if(b.dataset.style){ const cur = STYLES.find(s=>s.id===S.style).sub || S.style;
+    if(cur!==b.dataset.style){ S.style=b.dataset.style; S.priv=null; render(); show(); } }
+  else if(b.dataset.cab){ if(S.style!==b.dataset.cab){ S.style=b.dataset.cab; S.priv=null; render(); show(); } }
+  else if(b.id==="priv"){ S.priv = !hasPriv(); render(); }
+});
+const hold = $("hold"), nf = $("nf");
+const setNo = on => { if(nofilm===on) return; nofilm=on; nf.classList.toggle("on",on); draw(); };
+hold.addEventListener("pointerdown", e=>{ e.preventDefault(); e.stopPropagation(); setNo(true); });
+hold.addEventListener("pointerup", e=>e.stopPropagation());
+["pointerup","pointerleave","pointercancel"].forEach(t=>hold.addEventListener(t, ()=>setNo(false)));
+hold.addEventListener("keydown", e=>{ if(e.key===" "||e.key==="Enter"){ e.preventDefault(); setNo(true);} });
+hold.addEventListener("keyup", ()=>setNo(false));
+
+render(); show();
+}
+</script>
+</body>
+</html>
