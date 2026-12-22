@@ -550,7 +550,7 @@ function estimate(){
 const group = k => ["front","rear","back"].includes(k) ? "sides" : k;
 function toggle(k){
   const i = S.sel.indexOf(k);
-  if(i<0){ S.sel=[k]; S.focus=k; } else { S.sel.splice(i,1); if(S.focus===k) S.focus = S.sel[S.sel.length-1] || k; }
+  S.sel=[k]; S.focus=k;   // a tap always picks just that window
   render(); pulse();
 }
 
